@@ -39,14 +39,13 @@ document.addEventListener("DOMContentLoaded", () => {
       if (response.ok) {
         alert("Registration successful! You can now log in.");
         window.location.href = "login.html";
+      } else if (response.status === 409) {
+        // 409 Conflict = this email already has an account
+        alert("This email is already registered. Please login instead.");
+        window.location.href = "login.html";
       } else {
-        // Check if email already exists
-        if (data.message && data.message.toLowerCase().includes("email")) {
-          alert("This email is already registered. Please login instead.");
-          window.location.href = "login.html";
-        } else {
-          alert(data.message || "Registration failed. Try again.");
-        }
+        // 400 = invalid input (the server explains what is wrong)
+        alert(data.message || "Registration failed. Try again.");
       }
     } catch (error) {
       console.error("Error:", error);

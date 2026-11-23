@@ -35,12 +35,31 @@ const authController = require('../controllers/authController');
  *                 example: "swagger@example.com"
  *               password:
  *                 type: string
+ *                 minLength: 6
  *                 example: "SecurePassword123"
  *     responses:
  *       201:
- *         description: User successfully registered
+ *         description: User registered (role is always "adopter")
+ *         content:
+ *           application/json:
+ *             example:
+ *               success: true
+ *               message: "User registered successfully"
+ *               user: { id: 12, name: "Swagger test", email: "swagger@example.com", role: "adopter" }
  *       400:
- *         description: Invalid input / user already exists
+ *         description: Missing field, invalid email, name/email longer than 100 characters, or password shorter than 6 characters
+ *         content:
+ *           application/json:
+ *             example:
+ *               success: false
+ *               message: "Password must be at least 6 characters long"
+ *       409:
+ *         description: Email already in use
+ *         content:
+ *           application/json:
+ *             example:
+ *               success: false
+ *               message: "Email already in use"
  *       500:
  *         description: Server error
  */
