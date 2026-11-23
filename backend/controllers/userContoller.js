@@ -23,7 +23,7 @@
 // }
 
 
-const bcrypt = require('bcrypt');
+const { hashPassword } = require('../utils/password');
 
 async function updateUser(req, res) {
   try {
@@ -31,7 +31,7 @@ async function updateUser(req, res) {
     const updatedData = { name, email };
 
     if (password) {
-      updatedData.password = await bcrypt.hash(password, 10);
+      updatedData.password = await hashPassword(password);   // store the bcrypt hash, never the plain password
     }
 
     await updateUserModel(req.params.id, updatedData);

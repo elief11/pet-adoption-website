@@ -1,6 +1,6 @@
-const bcrypt = require('bcrypt');
 const userModel = require('../models/userModel');
 const jwt = require('jsonwebtoken');
+const { hashPassword, verifyPassword } = require('../utils/password');
 const { RULES } = require('../middleware/validateRegistration');
 
 // Check email uniqueness before registering
@@ -35,8 +35,8 @@ async function register(req, res) {
             return res.status(409).json({ success: false, message: 'Email already in use' });
         }
 
-        // 2. Hash the password (the plain password is never stored)
-        const hashedPassword = await bcrypt.hash(password, 10);
+        // 2. Hash the password with bcrypt (the plain password is never stored)
+        const hashedPassword = await hashPassword(password);
 
         // 3. Save the user
         const result = await userModel.createUser(name, email, hashedPassword);
@@ -70,12 +70,11 @@ async function login(req, res) {
             return res.status(400).json({ message: 'Invalid email or password' });
         }
 
-        const isMatch = await bcrypt.compare(password, user.password);
+        // Compare the typed password with the stored bcrypt hash
+        const isMatch = await verifyPassword(password, user.password);
         if (!isMatch) {
             return res.status(400).json({ message: 'Invalid email or password' });
         }
-
-        console.log("User before sending:", user);
 
         // Create JWT
         const token = jwt.sign(
