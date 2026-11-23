@@ -1,6 +1,7 @@
 const userModel = require('../models/userModel');
 const jwt = require('jsonwebtoken');
-const { hashPassword, verifyPassword } = require('../utils/password');
+const { hashPassword } = require('../utils/password');
+const { verifyCredentials } = require('../services/credentials');
 const { RULES } = require('../middleware/validateRegistration');
 
 // Check email uniqueness before registering
@@ -80,15 +81,10 @@ async function login(req, res) {
             return sendLoginError(res, 'MISSING_FIELDS');
         }
 
-        // Same answer for "unknown email" and "wrong password": the message does not say which part was wrong
-        const user = await userModel.getUserByEmail(email);
+        // Check the email + password (services/credentials.js). Same answer for "unknown email"
+        // and "wrong password": the message does not say which part was wrong.
+        const user = await verifyCredentials(email, password);
         if (!user) {
-            return sendLoginError(res, 'INVALID_CREDENTIALS');
-        }
-
-        // Compare the typed password with the stored bcrypt hash
-        const isMatch = await verifyPassword(password, user.password);
-        if (!isMatch) {
             return sendLoginError(res, 'INVALID_CREDENTIALS');
         }
 
@@ -98,7 +94,7 @@ async function login(req, res) {
             return sendLoginError(res, 'SERVER_ERROR');
         }
         const token = jwt.sign(
-            { id: user.user_id, role: user.role },
+            { id: user.id, role: user.role },
             process.env.JWT_SECRET,
             { expiresIn: '1h' }
         );
@@ -107,7 +103,7 @@ async function login(req, res) {
             success: true,
             message: 'Login successful',
             token,
-            user: { id: user.user_id, name: user.name, email: user.email, role: user.role }
+            user   // { id, name, email, role } - never the password
         });
     } catch (err) {
         console.error('Error during login:', err);

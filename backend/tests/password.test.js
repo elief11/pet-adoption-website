@@ -1,5 +1,5 @@
 // Unit tests for backend/utils/password.js (real bcrypt, no database needed)
-const { hashPassword, verifyPassword, isBcryptHash, getSaltRounds } = require('../utils/password');
+const { hashPassword, verifyPassword, isBcryptHash, needsRehash, getSaltRounds } = require('../utils/password');
 
 // A bcrypt hash: $2b$<2-digit cost>$<53 chars of salt + hash>  → 60 characters
 const BCRYPT_FORMAT = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
@@ -84,6 +84,31 @@ describe('isBcryptHash', () => {
         ['null', null],
     ])('false for %s', (_case, value) => {
         expect(isBcryptHash(value)).toBe(false);
+    });
+});
+
+describe('needsRehash', () => {
+    afterEach(() => {
+        delete process.env.BCRYPT_SALT_ROUNDS;
+    });
+
+    test('false for a hash made with the current setting (10 rounds)', () => {
+        expect(needsRehash(SEEDED_HASH)).toBe(false);
+    });
+
+    test('true for a 10-round hash once BCRYPT_SALT_ROUNDS is 12', () => {
+        process.env.BCRYPT_SALT_ROUNDS = '12';
+        expect(needsRehash(SEEDED_HASH)).toBe(true);
+    });
+
+    test('false for a hash that is stronger than the setting', () => {
+        expect(needsRehash(SEEDED_HASH.replace('$10$', '$12$'))).toBe(false);
+    });
+
+    test('false for something that is not a bcrypt hash', () => {
+        process.env.BCRYPT_SALT_ROUNDS = '12';
+        expect(needsRehash('secret123')).toBe(false);
+        expect(needsRehash(undefined)).toBe(false);
     });
 });
 

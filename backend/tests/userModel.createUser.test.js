@@ -52,6 +52,26 @@ describe('userModel.createUser', () => {
         expect(db.query).not.toHaveBeenCalled();
     });
 
+    test('updatePasswordHash: parameterized UPDATE of that user only', async () => {
+        db.query.mockResolvedValue([{ affectedRows: 1 }]);
+        const updated = await userModel.updatePasswordHash(42, HASH);
+
+        expect(updated).toBe(true);
+        const [sql, params] = db.query.mock.calls[0];
+        expect(sql).toBe('UPDATE users SET password = ? WHERE user_id = ?');
+        expect(params).toEqual([HASH, 42]);
+    });
+
+    test('updatePasswordHash: false when no user has that id', async () => {
+        db.query.mockResolvedValue([{ affectedRows: 0 }]);
+        expect(await userModel.updatePasswordHash(999, HASH)).toBe(false);
+    });
+
+    test('updatePasswordHash: refuses a plain password', async () => {
+        await expect(userModel.updatePasswordHash(42, 'secret123')).rejects.toThrow(Error);
+        expect(db.query).not.toHaveBeenCalled();
+    });
+
     test('passes on the duplicate-email error from MySQL (the controller turns it into 409)', async () => {
         db.query.mockRejectedValue(Object.assign(new Error("Duplicate entry 'elie@example.com' for key 'users.email'"), { code: 'ER_DUP_ENTRY' }));
 

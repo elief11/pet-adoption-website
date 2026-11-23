@@ -34,6 +34,14 @@ function isBcryptHash(value) {
     return typeof value === 'string' && BCRYPT_HASH_PATTERN.test(value);
 }
 
+// True when a stored hash was made with fewer salt rounds than the current setting
+// (e.g. after BCRYPT_SALT_ROUNDS was raised), so it should be re-hashed at the next successful login
+function needsRehash(storedHash) {
+    if (!isBcryptHash(storedHash)) return false;
+    const rounds = parseInt(storedHash.split('$')[2], 10);
+    return rounds < getSaltRounds();
+}
+
 // True when plainPassword matches the stored hash; false otherwise (including a missing or malformed hash)
 async function verifyPassword(plainPassword, storedHash) {
     if (typeof plainPassword !== 'string' || typeof storedHash !== 'string' || storedHash.length === 0) {
@@ -46,4 +54,4 @@ async function verifyPassword(plainPassword, storedHash) {
     }
 }
 
-module.exports = { hashPassword, verifyPassword, isBcryptHash, getSaltRounds, DEFAULT_SALT_ROUNDS };
+module.exports = { hashPassword, verifyPassword, isBcryptHash, needsRehash, getSaltRounds, DEFAULT_SALT_ROUNDS };

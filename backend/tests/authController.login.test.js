@@ -6,7 +6,8 @@ jest.mock('../models/userModel', () => ({
     isEmailTaken: jest.fn(),
     getUserByEmail: jest.fn(),
     getUserById: jest.fn(),
-    updateUser: jest.fn()
+    updateUser: jest.fn(),
+    updatePasswordHash: jest.fn()
 }));
 
 const userModel = require('../models/userModel');

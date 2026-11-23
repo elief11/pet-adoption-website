@@ -52,4 +52,23 @@ describe('userModel.createUser (real database)', () => {
         const user = await userModel.getUserByEmail(TEST_EMAIL);
         expect(user.user_id).toBe(saved.id);
     });
+
+    test('verifyCredentials accepts the right password and refuses a wrong one', async () => {
+        const { verifyCredentials } = require('../services/credentials');
+
+        const user = await verifyCredentials(TEST_EMAIL, 'secret123');
+        expect(user.id).toBe(saved.id);
+        expect(user.role).toBe('adopter');
+        expect(await verifyCredentials(TEST_EMAIL, 'wrong-password')).toBe(null);
+        expect(await verifyCredentials(`missing-${TEST_EMAIL}`, 'secret123')).toBe(null);
+    });
+
+    test('updatePasswordHash replaces the stored hash', async () => {
+        const newHash = await hashPassword('new-secret-456');
+        expect(await userModel.updatePasswordHash(saved.id, newHash)).toBe(true);
+
+        const [rows] = await pool.query('SELECT password FROM users WHERE user_id = ?', [saved.id]);
+        expect(rows[0].password).toBe(newHash);
+        expect(await verifyPassword('new-secret-456', rows[0].password)).toBe(true);
+    });
 });

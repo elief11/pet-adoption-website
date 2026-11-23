@@ -38,6 +38,16 @@ async function getUserByEmail(email) {
     return rows[0];
 }
 
+// Replace a user's stored password hash (used to upgrade old hashes at login).
+// Like createUser, it refuses anything that is not a bcrypt hash.
+async function updatePasswordHash(userId, passwordHash) {
+    if (!isBcryptHash(passwordHash)) {
+        throw new Error('updatePasswordHash expects a bcrypt hash, not a plain password');
+    }
+    const [result] = await db.query('UPDATE users SET password = ? WHERE user_id = ?', [passwordHash, userId]);
+    return result.affectedRows === 1;
+}
+
 // Email uniqueness: true when an account already uses this email.
 // The users.email column has a UNIQUE key and a case-insensitive collation,
 // so "Elie@Example.com" and "elie@example.com" count as the same email.
@@ -99,6 +109,7 @@ module.exports = {
     createUser,
     getUserByEmail,
     isEmailTaken,
+    updatePasswordHash,
    // getAllUsers,
    // deleteUser,
     updateUser,
