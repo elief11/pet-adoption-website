@@ -1,8 +1,10 @@
 // Unit tests for middleware/authMiddleware.js with real JWT tokens (no database needed)
 const jwt = require('jsonwebtoken');
 const { authenticate, authorize } = require('../middleware/authMiddleware');
+const { generateToken, ISSUER, AUDIENCE } = require('../utils/token');
 
-const SECRET = 'test-secret';
+const SECRET = 'a-long-random-test-secret-0123456789abcdef';
+const CLAIMS = { issuer: ISSUER, audience: AUDIENCE };
 
 function mockResponse() {
     const res = {};
@@ -25,7 +27,7 @@ describe('authenticate', () => {
     });
 
     test('valid token: calls next() and puts the user on req.user', () => {
-        const token = jwt.sign({ id: 5, role: 'adopter' }, SECRET, { expiresIn: '1h' });
+        const token = generateToken({ id: 5, role: 'adopter' });
         const { req, res, next } = runAuthenticate(`Bearer ${token}`);
 
         expect(next).toHaveBeenCalled();
@@ -47,7 +49,7 @@ describe('authenticate', () => {
     });
 
     test('expired token: 401 TOKEN_EXPIRED with a "log in again" message', () => {
-        const expired = jwt.sign({ id: 5, role: 'adopter', exp: Math.floor(Date.now() / 1000) - 60 }, SECRET);
+        const expired = jwt.sign({ id: 5, role: 'adopter', exp: Math.floor(Date.now() / 1000) - 60 }, SECRET, CLAIMS);
         const { res, next } = runAuthenticate(`Bearer ${expired}`);
 
         expect(res.status).toHaveBeenCalledWith(401);
@@ -60,11 +62,18 @@ describe('authenticate', () => {
     });
 
     test('token signed with another secret: 401 INVALID_TOKEN', () => {
-        const forged = jwt.sign({ id: 1, role: 'shelter' }, 'not-the-secret', { expiresIn: '1h' });
+        const forged = jwt.sign({ id: 1, role: 'shelter' }, 'not-the-secret', { ...CLAIMS, expiresIn: '1h' });
         const { res, next } = runAuthenticate(`Bearer ${forged}`);
 
         expect(res.status).toHaveBeenCalledWith(401);
         expect(res.json).toHaveBeenCalledWith({ success: false, code: 'INVALID_TOKEN', message: 'Invalid token' });
+        expect(next).not.toHaveBeenCalled();
+    });
+
+    test('token in the old format (no issuer/audience): 401 INVALID_TOKEN, the user must log in again', () => {
+        const old = jwt.sign({ id: 5, role: 'adopter' }, SECRET, { expiresIn: '1h' });
+        const { res, next } = runAuthenticate(`Bearer ${old}`);
+        expect(res.json.mock.calls[0][0].code).toBe('INVALID_TOKEN');
         expect(next).not.toHaveBeenCalled();
     });
 

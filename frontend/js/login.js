@@ -51,11 +51,14 @@ function readSession() {
   return { token, user, expired: isTokenExpired(token) };
 }
 
-// Reads the expiry time ("exp") inside the JWT; an unreadable token counts as expired
+// Reads the expiry time ("exp") inside the JWT. An unreadable token, or one in the old format
+// (made before tokens carried iss = "pet-adoption-api"), counts as expired: the server refuses it.
+const TOKEN_ISSUER = "pet-adoption-api";
 function isTokenExpired(token) {
   try {
     const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const { exp } = JSON.parse(atob(payload));
+    const { exp, iss } = JSON.parse(atob(payload));
+    if (iss !== TOKEN_ISSUER) return true;
     return typeof exp === "number" && exp * 1000 <= Date.now();
   } catch (e) {
     return true;

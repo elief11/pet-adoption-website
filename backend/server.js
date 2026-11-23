@@ -8,6 +8,11 @@ const swaggerJsdoc = require('swagger-jsdoc');
 
 
 dotenv.config({ path: path.join(__dirname, '.env') });
+
+// Warn at start-up about JWT settings that would break or weaken login
+const { checkJwtConfig } = require('./utils/token');
+checkJwtConfig().forEach((problem) => console.warn('⚠ ' + problem));
+
 const app = express();
 
 // Middleware

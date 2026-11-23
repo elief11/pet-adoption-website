@@ -49,6 +49,8 @@ describe('POST /api/auth/login', () => {
         const body = res.json.mock.calls[0][0];
         expect(body.success).toBe(true);
         expect(typeof body.token).toBe('string');
+        expect(typeof body.expiresAt).toBe('string');
+        expect(new Date(body.expiresAt).getTime() > Date.now()).toBe(true);
         expect(body.user).toEqual({ id: 7, name: 'Elie Test', email: 'elie@example.com', role: 'adopter' });
     });
 

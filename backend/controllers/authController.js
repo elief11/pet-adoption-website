@@ -1,5 +1,5 @@
 const userModel = require('../models/userModel');
-const jwt = require('jsonwebtoken');
+const { generateToken, getTokenExpiry } = require('../utils/token');
 const { hashPassword } = require('../utils/password');
 const { verifyCredentials } = require('../services/credentials');
 const { RULES } = require('../middleware/validateRegistration');
@@ -88,21 +88,14 @@ async function login(req, res) {
             return sendLoginError(res, 'INVALID_CREDENTIALS');
         }
 
-        // Create JWT (valid 1 hour). Without JWT_SECRET in backend/.env no token can be made.
-        if (!process.env.JWT_SECRET) {
-            console.error('Login failed: JWT_SECRET is not set in backend/.env');
-            return sendLoginError(res, 'SERVER_ERROR');
-        }
-        const token = jwt.sign(
-            { id: user.id, role: user.role },
-            process.env.JWT_SECRET,
-            { expiresIn: '1h' }
-        );
+        // Create the login token (utils/token.js); a missing JWT_SECRET throws and ends in the 500 below
+        const token = generateToken(user);
 
         return res.status(200).json({
             success: true,
             message: 'Login successful',
             token,
+            expiresAt: getTokenExpiry(token),
             user   // { id, name, email, role } - never the password
         });
     } catch (err) {

@@ -1,4 +1,4 @@
-const jwt = require('jsonwebtoken');
+const { verifyToken } = require('../utils/token');
 
 // Every error answer has the shape { success: false, code, message },
 // so a page can react to the code (e.g. TOKEN_EXPIRED → send the user back to the login page).
@@ -12,8 +12,8 @@ const authenticate = (req, res, next) => {
 
   const token = authHeader.split(' ')[1];
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded; // { id, role }
+    const decoded = verifyToken(token);   // HS256 only, checks issuer, audience and expiry
+    req.user = decoded; // { id, role, sub, iss, aud, iat, exp }
     next();
   } catch (err) {
     if (err && err.name === 'TokenExpiredError') {
