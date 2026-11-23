@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/authController');
+const { validateRegistration } = require('../middleware/validateRegistration');
 
 /**
  * @swagger
@@ -28,14 +29,19 @@ const authController = require('../controllers/authController');
  *             properties:
  *               name:
  *                 type: string
+ *                 maxLength: 100
+ *                 description: Trimmed; cannot contain < or >
  *                 example: "Swagger test"
  *               email:
  *                 type: string
  *                 format: email
+ *                 maxLength: 100
+ *                 description: Trimmed and saved in lower case
  *                 example: "swagger@example.com"
  *               password:
  *                 type: string
  *                 minLength: 6
+ *                 maxLength: 72
  *                 example: "SecurePassword123"
  *     responses:
  *       201:
@@ -47,12 +53,16 @@ const authController = require('../controllers/authController');
  *               message: "User registered successfully"
  *               user: { id: 12, name: "Swagger test", email: "swagger@example.com", role: "adopter" }
  *       400:
- *         description: Missing field, invalid email, name/email longer than 100 characters, or password shorter than 6 characters
+ *         description: >
+ *           Invalid data: a missing field, an invalid email, a name or email longer than 100 characters,
+ *           a name containing < or >, or a password shorter than 6 or longer than 72 characters.
+ *           "message" is the first problem, "errors" lists all of them.
  *         content:
  *           application/json:
  *             example:
  *               success: false
- *               message: "Password must be at least 6 characters long"
+ *               message: "Please enter a valid email address"
+ *               errors: ["Please enter a valid email address", "Password must be at least 6 characters long"]
  *       409:
  *         description: Email already in use
  *         content:
@@ -63,7 +73,7 @@ const authController = require('../controllers/authController');
  *       500:
  *         description: Server error
  */
-router.post('/register', authController.register);
+router.post('/register', validateRegistration, authController.register);
 
 /**
  * @swagger

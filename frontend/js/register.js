@@ -9,21 +9,41 @@ document.addEventListener("DOMContentLoaded", () => {
     const password = document.getElementById("password").value.trim();
     const confirmPassword = document.getElementById("confirmPassword").value.trim();
 
-    // Validate fields 
+    // Validate fields (same rules as the server: backend/middleware/validateRegistration.js)
     if (!name || !email || !password || !confirmPassword) {
       alert("Please fill in all fields.");
       return;
     }
 
-    // Check password match
-    if (password !== confirmPassword) {
-      alert("Passwords do not match. Please try again.");
+    if (name.length > 100) {
+      alert("Name must be at most 100 characters.");
+      return;
+    }
+
+    if (/[<>]/.test(name)) {
+      alert("Name cannot contain < or > characters.");
+      return;
+    }
+
+    if (email.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      alert("Please enter a valid email address.");
       return;
     }
 
     // check password strength
     if (password.length < 6) {
       alert("Password must be at least 6 characters long.");
+      return;
+    }
+
+    if (new TextEncoder().encode(password).length > 72) {
+      alert("Password must be at most 72 characters long.");
+      return;
+    }
+
+    // Check password match
+    if (password !== confirmPassword) {
+      alert("Passwords do not match. Please try again.");
       return;
     }
 

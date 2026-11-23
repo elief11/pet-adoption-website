@@ -1,5 +1,7 @@
 // Unit tests for POST /api/auth/register (authController.register)
 // The user model is replaced by a fake, so these tests do not need a MySQL database.
+// The data is already checked by middleware/validateRegistration.js before the controller runs
+// (see tests/validateRegistration.test.js), so these tests send valid, cleaned data.
 jest.mock('../models/userModel', () => ({
     createUser: jest.fn(),
     getUserByEmail: jest.fn(),
@@ -18,7 +20,7 @@ function mockResponse() {
     return res;
 }
 
-const validBody = { name: 'Elie Test', email: 'Elie.Test@Example.com', password: 'secret123' };
+const validBody = { name: 'Elie Test', email: 'elie.test@example.com', password: 'secret123' };
 
 describe('POST /api/auth/register', () => {
     beforeEach(() => {
@@ -49,35 +51,12 @@ describe('POST /api/auth/register', () => {
         expect(await bcrypt.compare(validBody.password, storedPassword)).toBe(true);
     });
 
-    test('ignores a role sent by the client (accounts are always adopters)', async () => {
+    test('never passes a role to the database (accounts are always adopters)', async () => {
         const res = mockResponse();
-        await register({ body: { ...validBody, role: 'shelter' } }, res);
+        await register({ body: validBody }, res);
 
         expect(userModel.createUser.mock.calls[0]).toHaveLength(3);
         expect(res.json.mock.calls[0][0].user.role).toBe('adopter');
-    });
-
-    test.each([
-        ['name is missing', { email: 'a@b.com', password: 'secret123' }, 'All fields are required'],
-        ['email is missing', { name: 'A', password: 'secret123' }, 'All fields are required'],
-        ['password is missing', { name: 'A', email: 'a@b.com' }, 'All fields are required'],
-        ['name is only spaces', { name: '   ', email: 'a@b.com', password: 'secret123' }, 'All fields are required'],
-        ['email format is invalid', { name: 'A', email: 'not-an-email', password: 'secret123' }, 'Please enter a valid email address'],
-        ['password is shorter than 6', { name: 'A', email: 'a@b.com', password: '12345' }, 'Password must be at least 6 characters long'],
-        ['name is longer than 100', { name: 'x'.repeat(101), email: 'a@b.com', password: 'secret123' }, 'Name must be at most 100 characters'],
-    ])('returns 400 when %s', async (_case, body, message) => {
-        const res = mockResponse();
-        await register({ body }, res);
-
-        expect(res.status).toHaveBeenCalledWith(400);
-        expect(res.json).toHaveBeenCalledWith({ success: false, message });
-        expect(userModel.createUser).not.toHaveBeenCalled();
-    });
-
-    test('returns 400 when there is no request body at all', async () => {
-        const res = mockResponse();
-        await register({}, res);
-        expect(res.status).toHaveBeenCalledWith(400);
     });
 
     test('returns 409 when the email is already registered', async () => {

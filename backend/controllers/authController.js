@@ -2,47 +2,24 @@ const bcrypt = require('bcrypt');
 const userModel = require('../models/userModel');
 const jwt = require('jsonwebtoken');
 
-// Validation rules for registration (same rules as the register page)
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_LENGTH = 100;          // users.name and users.email are VARCHAR(100)
-const MIN_PASSWORD_LENGTH = 6;
-
 // Register new user
 // POST /api/auth/register  body: { name, email, password }
-// Every new account gets the role "adopter"; a role sent by the client is ignored.
+// The body is checked and cleaned first by middleware/validateRegistration.js (see routes/authRoutes.js),
+// so here name/email/password are already valid. Every new account gets the role "adopter".
 async function register(req, res) {
     try {
-        const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-        const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-        const password = typeof req.body?.password === 'string' ? req.body.password : '';
+        const { name, email, password } = req.body;
 
-        // 1. Validate the input
-        if (!name || !email || !password) {
-            return res.status(400).json({ success: false, message: 'All fields are required' });
-        }
-        if (name.length > MAX_LENGTH) {
-            return res.status(400).json({ success: false, message: `Name must be at most ${MAX_LENGTH} characters` });
-        }
-        if (email.length > MAX_LENGTH || !EMAIL_PATTERN.test(email)) {
-            return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
-        }
-        if (password.length < MIN_PASSWORD_LENGTH) {
-            return res.status(400).json({
-                success: false,
-                message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`
-            });
-        }
-
-        // 2. Refuse an email that is already registered
+        // 1. Refuse an email that is already registered
         const existingUser = await userModel.getUserByEmail(email);
         if (existingUser) {
             return res.status(409).json({ success: false, message: 'Email already in use' });
         }
 
-        // 3. Hash the password (the plain password is never stored)
+        // 2. Hash the password (the plain password is never stored)
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // 4. Save the user
+        // 3. Save the user
         const result = await userModel.createUser(name, email, hashedPassword);
 
         return res.status(201).json({
