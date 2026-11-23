@@ -15,6 +15,15 @@ async function getUserByEmail(email) {
     return rows[0];
 }
 
+// Email uniqueness: true when an account already uses this email.
+// The users.email column has a UNIQUE key and a case-insensitive collation,
+// so "Elie@Example.com" and "elie@example.com" count as the same email.
+async function isEmailTaken(email) {
+    const sql = 'SELECT 1 FROM users WHERE email = ? LIMIT 1';
+    const [rows] = await db.query(sql, [email]);
+    return rows.length > 0;
+}
+
 const getUserById = async (user_id) => {
   const [rows] = await db.query('SELECT * FROM users WHERE user_id = ?', [user_id]);
   return rows[0];
@@ -66,6 +75,7 @@ async function updateUser(userId, data) {
 module.exports = {
     createUser,
     getUserByEmail,
+    isEmailTaken,
    // getAllUsers,
    // deleteUser,
     updateUser,

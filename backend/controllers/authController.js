@@ -1,6 +1,26 @@
 const bcrypt = require('bcrypt');
 const userModel = require('../models/userModel');
 const jwt = require('jsonwebtoken');
+const { RULES } = require('../middleware/validateRegistration');
+
+// Check email uniqueness before registering
+// GET /api/auth/check-email?email=someone@example.com  →  { success, email, available }
+// Used by the register page as soon as the user leaves the email field.
+async function checkEmail(req, res) {
+    try {
+        const email = typeof req.query?.email === 'string' ? req.query.email.trim().toLowerCase() : '';
+
+        if (!email || email.length > RULES.MAX_LENGTH || !RULES.EMAIL_PATTERN.test(email)) {
+            return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
+        }
+
+        const taken = await userModel.isEmailTaken(email);
+        return res.status(200).json({ success: true, email, available: !taken });
+    } catch (err) {
+        console.error('Error checking email:', err);
+        return res.status(500).json({ success: false, message: 'Server error' });
+    }
+}
 
 // Register new user
 // POST /api/auth/register  body: { name, email, password }
@@ -10,9 +30,8 @@ async function register(req, res) {
     try {
         const { name, email, password } = req.body;
 
-        // 1. Refuse an email that is already registered
-        const existingUser = await userModel.getUserByEmail(email);
-        if (existingUser) {
+        // 1. Refuse an email that is already registered (same check as GET /api/auth/check-email)
+        if (await userModel.isEmailTaken(email)) {
             return res.status(409).json({ success: false, message: 'Email already in use' });
         }
 
@@ -76,4 +95,4 @@ async function login(req, res) {
     }
 }
 
-module.exports = { register, login };
+module.exports = { register, login, checkEmail };

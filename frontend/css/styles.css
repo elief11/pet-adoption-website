@@ -268,6 +268,30 @@ input:focus, select:focus {
   text-decoration: underline;
 }
 
+/* Message under a form field (e.g. "email already registered" on the register page) */
+.field-message {
+  margin-top: -8px;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.field-message:empty {
+  display: none;
+}
+
+.field-message.taken {
+  color: #c0392b;
+}
+
+.field-message.available {
+  color: #2e7d32;
+}
+
+.field-message a {
+  color: #2b6777;
+  font-weight: bold;
+}
+
 /* Dashboard */
 .dashboard-section {
   padding: 60px 20px;

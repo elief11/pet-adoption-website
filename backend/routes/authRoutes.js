@@ -77,6 +77,38 @@ router.post('/register', validateRegistration, authController.register);
 
 /**
  * @swagger
+ * /api/auth/check-email:
+ *   get:
+ *     summary: Check whether an email is still available for registration
+ *     tags: [Auth]
+ *     parameters:
+ *       - in: query
+ *         name: email
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: email
+ *         example: "swagger@example.com"
+ *     responses:
+ *       200:
+ *         description: >
+ *           "available" is false when an account already uses this email
+ *           (upper/lower case is ignored)
+ *         content:
+ *           application/json:
+ *             example:
+ *               success: true
+ *               email: "swagger@example.com"
+ *               available: false
+ *       400:
+ *         description: Missing or invalid email
+ *       500:
+ *         description: Server error
+ */
+router.get('/check-email', authController.checkEmail);
+
+/**
+ * @swagger
  * /api/auth/login:
  *   post:
  *     summary: Login a user

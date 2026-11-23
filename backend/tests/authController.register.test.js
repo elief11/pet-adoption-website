@@ -4,6 +4,7 @@
 // (see tests/validateRegistration.test.js), so these tests send valid, cleaned data.
 jest.mock('../models/userModel', () => ({
     createUser: jest.fn(),
+    isEmailTaken: jest.fn(),
     getUserByEmail: jest.fn(),
     getUserById: jest.fn(),
     updateUser: jest.fn()
@@ -25,7 +26,7 @@ const validBody = { name: 'Elie Test', email: 'elie.test@example.com', password:
 describe('POST /api/auth/register', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        userModel.getUserByEmail.mockResolvedValue(undefined);
+        userModel.isEmailTaken.mockResolvedValue(false);
         userModel.createUser.mockResolvedValue({ insertId: 42 });
     });
 
@@ -60,10 +61,11 @@ describe('POST /api/auth/register', () => {
     });
 
     test('returns 409 when the email is already registered', async () => {
-        userModel.getUserByEmail.mockResolvedValue({ user_id: 1, email: 'elie.test@example.com' });
+        userModel.isEmailTaken.mockResolvedValue(true);
         const res = mockResponse();
         await register({ body: validBody }, res);
 
+        expect(userModel.isEmailTaken).toHaveBeenCalledWith('elie.test@example.com');
         expect(res.status).toHaveBeenCalledWith(409);
         expect(res.json).toHaveBeenCalledWith({ success: false, message: 'Email already in use' });
         expect(userModel.createUser).not.toHaveBeenCalled();
@@ -79,7 +81,7 @@ describe('POST /api/auth/register', () => {
 
     test('returns 500 when the database fails', async () => {
         jest.spyOn(console, 'error').mockImplementation(() => {});
-        userModel.getUserByEmail.mockRejectedValue(new Error('connection lost'));
+        userModel.isEmailTaken.mockRejectedValue(new Error('connection lost'));
         const res = mockResponse();
         await register({ body: validBody }, res);
 
