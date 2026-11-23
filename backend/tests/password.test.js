@@ -1,5 +1,5 @@
 // Unit tests for backend/utils/password.js (real bcrypt, no database needed)
-const { hashPassword, verifyPassword, getSaltRounds } = require('../utils/password');
+const { hashPassword, verifyPassword, isBcryptHash, getSaltRounds } = require('../utils/password');
 
 // A bcrypt hash: $2b$<2-digit cost>$<53 chars of salt + hash>  → 60 characters
 const BCRYPT_FORMAT = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
@@ -67,6 +67,23 @@ describe('verifyPassword', () => {
         ['the password is not text', 123, '$2b$10$PIUhda4zMUAQ3Q/SNDpf3egf.bpYmLK1aywn4xx0LzHQertHOP9JG'],
     ])('false (no crash) when %s', async (_case, password, stored) => {
         expect(await verifyPassword(password, stored)).toBe(false);
+    });
+});
+
+describe('isBcryptHash', () => {
+    test('true for a hash made by hashPassword and for the hash stored in the database', async () => {
+        expect(isBcryptHash(await hashPassword('secret123'))).toBe(true);
+        expect(isBcryptHash(SEEDED_HASH)).toBe(true);
+    });
+
+    test.each([
+        ['a plain password', 'secret123'],
+        ['an empty string', ''],
+        ['a truncated hash', SEEDED_HASH.slice(0, 50)],
+        ['a number', 42],
+        ['null', null],
+    ])('false for %s', (_case, value) => {
+        expect(isBcryptHash(value)).toBe(false);
     });
 });
 

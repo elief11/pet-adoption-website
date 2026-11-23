@@ -38,13 +38,13 @@ async function register(req, res) {
         // 2. Hash the password with bcrypt (the plain password is never stored)
         const hashedPassword = await hashPassword(password);
 
-        // 3. Save the user
-        const result = await userModel.createUser(name, email, hashedPassword);
+        // 3. Store the user in the database (returns the saved row, without the password)
+        const user = await userModel.createUser(name, email, hashedPassword);
 
         return res.status(201).json({
             success: true,
             message: 'User registered successfully',
-            user: { id: result.insertId, name, email, role: 'adopter' }
+            user
         });
     } catch (err) {
         // Two sign-ups with the same email at the same moment: the UNIQUE key on users.email stops the second one

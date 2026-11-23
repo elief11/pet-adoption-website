@@ -1,11 +1,34 @@
 const db = require('../db');
+const { isBcryptHash } = require('../utils/password');
 
-// Create user
-async function createUser(name, email, password) {
-    const role ='adopter';
-    const sql = 'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)';
-    const [result] = await db.query(sql, [name, email, password, role]);
-    return result;
+// Columns that are safe to send back to the browser (never the password hash)
+const PUBLIC_COLUMNS = 'user_id, name, email, role, created_at';
+
+// Store a new user in the users table and return the saved row (without the password).
+// - passwordHash must be a bcrypt hash (see utils/password.js): a plain password is refused,
+//   so it can never end up in the database by mistake.
+// - New accounts are always adopters; created_at is filled in by MySQL.
+// - A duplicate email is rejected by the UNIQUE key on users.email (error code ER_DUP_ENTRY).
+async function createUser(name, email, passwordHash) {
+    if (!isBcryptHash(passwordHash)) {
+        throw new Error('createUser expects a bcrypt hash, not a plain password');
+    }
+
+    const role = 'adopter';
+    const insertSql = 'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)';
+    const [result] = await db.query(insertSql, [name, email, passwordHash, role]);
+
+    // Read the row back to return exactly what was stored
+    const [rows] = await db.query(`SELECT ${PUBLIC_COLUMNS} FROM users WHERE user_id = ?`, [result.insertId]);
+    const saved = rows[0];
+
+    return {
+        id: saved.user_id,
+        name: saved.name,
+        email: saved.email,
+        role: saved.role,
+        createdAt: saved.created_at
+    };
 }
 
 // Get users by email

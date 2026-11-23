@@ -28,6 +28,12 @@ async function hashPassword(plainPassword) {
     return bcrypt.hash(plainPassword, getSaltRounds());
 }
 
+// True when value has the shape of a bcrypt hash ($2a$/$2b$/$2y$, 2-digit cost, 53 characters of salt + hash)
+const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+function isBcryptHash(value) {
+    return typeof value === 'string' && BCRYPT_HASH_PATTERN.test(value);
+}
+
 // True when plainPassword matches the stored hash; false otherwise (including a missing or malformed hash)
 async function verifyPassword(plainPassword, storedHash) {
     if (typeof plainPassword !== 'string' || typeof storedHash !== 'string' || storedHash.length === 0) {
@@ -40,4 +46,4 @@ async function verifyPassword(plainPassword, storedHash) {
     }
 }
 
-module.exports = { hashPassword, verifyPassword, getSaltRounds, DEFAULT_SALT_ROUNDS };
+module.exports = { hashPassword, verifyPassword, isBcryptHash, getSaltRounds, DEFAULT_SALT_ROUNDS };

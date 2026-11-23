@@ -45,13 +45,13 @@ const { validateRegistration } = require('../middleware/validateRegistration');
  *                 example: "SecurePassword123"
  *     responses:
  *       201:
- *         description: User registered (role is always "adopter")
+ *         description: User stored in the database (role is always "adopter"; the password is never returned)
  *         content:
  *           application/json:
  *             example:
  *               success: true
  *               message: "User registered successfully"
- *               user: { id: 12, name: "Swagger test", email: "swagger@example.com", role: "adopter" }
+ *               user: { id: 12, name: "Swagger test", email: "swagger@example.com", role: "adopter", createdAt: "2026-11-23T19:40:00.000Z" }
  *       400:
  *         description: >
  *           Invalid data: a missing field, an invalid email, a name or email longer than 100 characters,

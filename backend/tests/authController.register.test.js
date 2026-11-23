@@ -22,12 +22,14 @@ function mockResponse() {
 }
 
 const validBody = { name: 'Elie Test', email: 'elie.test@example.com', password: 'secret123' };
+// What userModel.createUser returns: the stored row, without the password
+const savedUser = { id: 42, name: 'Elie Test', email: 'elie.test@example.com', role: 'adopter', createdAt: '2026-11-23T19:40:00.000Z' };
 
 describe('POST /api/auth/register', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         userModel.isEmailTaken.mockResolvedValue(false);
-        userModel.createUser.mockResolvedValue({ insertId: 42 });
+        userModel.createUser.mockResolvedValue(savedUser);
     });
 
     test('registers a new adopter and returns 201', async () => {
@@ -38,7 +40,7 @@ describe('POST /api/auth/register', () => {
         expect(res.json).toHaveBeenCalledWith({
             success: true,
             message: 'User registered successfully',
-            user: { id: 42, name: 'Elie Test', email: 'elie.test@example.com', role: 'adopter' }
+            user: savedUser
         });
     });
 
