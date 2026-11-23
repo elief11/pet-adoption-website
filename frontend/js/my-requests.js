@@ -1,6 +1,14 @@
 document.addEventListener("DOMContentLoaded", () => {
   const requestsContainer = document.getElementById("myRequestsContainer");
   const token = localStorage.getItem("token");
+  const user = JSON.parse(localStorage.getItem("user"));
+
+  // Only adopters have adoption requests
+  if (!token || !user || user.role !== "adopter") {
+    alert("You must be logged in as an adopter to view your requests.");
+    window.location.href = "login.html?redirect=my-requests.html";   // come back here after login
+    return;
+  }
 
   const fetchMyRequests = async () => {
     try {

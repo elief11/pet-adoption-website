@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (!user || user.role !== "shelter") {
     alert("You must be logged in as a shelter to edit a pet.");
-    window.location.href = "login.html";
+    window.location.href = "login.html?redirect=edit-pet.html";   // come back here after login
     return;
   }
 

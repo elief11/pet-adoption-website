@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (!user || user.role !== "shelter") {
     alert("Access denied.");
-    window.location.href = "login.html";
+    window.location.href = "login.html?redirect=requests.html";   // come back here after login
     return;
   }
 

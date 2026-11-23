@@ -313,6 +313,23 @@ input[aria-invalid="true"] {
   border: 1px solid #bfe0d8;
 }
 
+.form-message a,
+.link-button {
+  color: #2b6777;
+  font-weight: bold;
+}
+
+/* A button that looks like a link (e.g. "Log out" in the login page message) */
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+  font-family: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* Password input with a Show/Hide button inside it */
 .password-field {
   position: relative;

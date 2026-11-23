@@ -1,6 +1,26 @@
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("addPetForm");
   const token = localStorage.getItem("token");
+  const user = JSON.parse(localStorage.getItem("user"));
+
+  // Only shelters can add pets
+  if (!token || !user || user.role !== "shelter") {
+    alert("You must be logged in as a shelter to add a pet.");
+    window.location.href = "login.html?redirect=add-pet.html";   // come back here after login
+    return;
+  }
+
+  // Logout: clear the saved session (the link alone did not log the user out)
+  const logoutLink = document.querySelector(".btn-logout");
+  if (logoutLink) {
+    logoutLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      localStorage.removeItem("role");
+      window.location.href = "login.html";
+    });
+  }
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();

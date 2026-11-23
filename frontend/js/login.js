@@ -14,6 +14,76 @@ function dashboardFor(role) {
   return role === "shelter" ? "shelter-dashboard.html" : "adopter-dashboard.html";
 }
 
+// Pages that only one role can use (all other pages are open to everyone who is logged in)
+const PAGE_ROLES = {
+  "shelter-dashboard.html": "shelter",
+  "shelter-pets.html": "shelter",
+  "add-pet.html": "shelter",
+  "edit-pet.html": "shelter",
+  "requests.html": "shelter",
+  "adopter-dashboard.html": "adopter",
+  "my-requests.html": "adopter",
+  "my-pets.html": "adopter"
+};
+
+function canOpen(page, role) {
+  const requiredRole = PAGE_ROLES[page.toLowerCase()];
+  return !requiredRole || requiredRole === role;
+}
+
+// Where to go after a successful login: back to the page the user came from when this account
+// is allowed to open it, otherwise the user's own dashboard
+function pageAfterLogin(role) {
+  const page = getRedirectPage();
+  return page && canOpen(page, role) ? page : dashboardFor(role);
+}
+
+// The saved session (token + user) from a previous login, if any
+function readSession() {
+  const token = localStorage.getItem("token");
+  let user = null;
+  try {
+    user = JSON.parse(localStorage.getItem("user"));
+  } catch (e) {
+    user = null;
+  }
+  if (!token || !user || !user.role) return null;
+  return { token, user, expired: isTokenExpired(token) };
+}
+
+// Reads the expiry time ("exp") inside the JWT; an unreadable token counts as expired
+function isTokenExpired(token) {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { exp } = JSON.parse(atob(payload));
+    return typeof exp === "number" && exp * 1000 <= Date.now();
+  } catch (e) {
+    return true;
+  }
+}
+
+function clearSession() {
+  ["token", "user", "role"].forEach((key) => localStorage.removeItem(key));
+}
+
+// "You are already logged in as …  Continue · Log out"
+function showLoggedInNote(box, user, onLogout) {
+  box.className = "form-message info";
+  box.textContent = `You are already logged in as ${user.name || user.email}. `;
+
+  const continueLink = document.createElement("a");
+  continueLink.href = pageAfterLogin(user.role);
+  continueLink.textContent = "Continue";
+
+  const logoutButton = document.createElement("button");
+  logoutButton.type = "button";
+  logoutButton.className = "link-button";
+  logoutButton.textContent = "Log out";
+  logoutButton.addEventListener("click", onLogout);
+
+  box.append(continueLink, " · ", logoutButton);
+}
+
 // Message under one field (empty message = no error)
 function setFieldError(input, errorEl, message) {
   errorEl.textContent = message || "";
@@ -67,8 +137,20 @@ document.addEventListener("DOMContentLoaded", () => {
   const loginButton = document.getElementById("loginButton");
   const toggleButton = document.getElementById("togglePassword");
 
-  // Sent here by another page (e.g. "Adopt Me" while not logged in)
-  if (getRedirectPage()) {
+  // What to show when the page opens
+  const session = readSession();
+  if (session && !session.expired) {
+    // Already logged in: offer to continue (no automatic jump, so "Log out" links always land here safely)
+    showLoggedInNote(messageBox, session.user, () => {
+      clearSession();
+      showMessage(messageBox, "You have been logged out.", "info");
+      emailInput.focus();
+    });
+  } else if (session && session.expired) {
+    clearSession();
+    showMessage(messageBox, "Your session has expired. Please log in again.", "info");
+  } else if (getRedirectPage()) {
+    // Sent here by another page (e.g. "Adopt Me" or a page that needs an account)
     showMessage(messageBox, "Please log in to continue.", "info");
   }
 
@@ -140,8 +222,9 @@ document.addEventListener("DOMContentLoaded", () => {
         localStorage.setItem("role", data.user.role);
         localStorage.setItem("user", JSON.stringify(data.user));
 
+        // replace(): the Back button will not bring the user back to the login form
         leavingPage = true;
-        window.location.href = getRedirectPage() || dashboardFor(data.user.role);
+        window.location.replace(pageAfterLogin(data.user.role));
       } else {
         // 4. Show what went wrong
         showMessage(messageBox, loginErrorMessage(response.status, data), "error");

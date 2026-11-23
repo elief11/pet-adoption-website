@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const token = localStorage.getItem("token");
 
   if (!user) {
-    window.location.href = "login.html";
+    window.location.href = "login.html?redirect=profile.html";   // come back here after login
     return;
   }
 

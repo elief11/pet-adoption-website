@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (!user || user.role !== "shelter") {
     alert("You must be logged in as a shelter to view this page.");
-    window.location.href = "login.html";
+    window.location.href = "login.html?redirect=shelter-pets.html";   // come back here after login
     return;
   }
 
