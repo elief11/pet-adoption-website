@@ -1,44 +1,138 @@
+const LOGIN_URL = "http://localhost:5000/api/auth/login";
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Page to open after login when another page sent the user here, e.g. login.html?redirect=pets.html.
+// Only plain page names of this site are accepted, so the link cannot send users to another website.
+function getRedirectPage() {
+  const page = new URLSearchParams(window.location.search).get("redirect");
+  if (!page || !/^[a-z0-9_-]+\.html$/i.test(page)) return null;
+  if (["login.html", "register.html"].includes(page.toLowerCase())) return null;
+  return page;
+}
+
+function dashboardFor(role) {
+  return role === "shelter" ? "shelter-dashboard.html" : "adopter-dashboard.html";
+}
+
+// Message under one field (empty message = no error)
+function setFieldError(input, errorEl, message) {
+  errorEl.textContent = message || "";
+  if (message) {
+    input.setAttribute("aria-invalid", "true");
+  } else {
+    input.removeAttribute("aria-invalid");
+  }
+}
+
+// Message box above the Login button: type is "error" or "info"
+function showMessage(box, text, type) {
+  box.className = text ? `form-message ${type}` : "form-message";
+  box.textContent = text || "";
+}
+
+// Returns the message to show for each field, or "" when the field is fine
+function validateLogin(email, password) {
+  let emailError = "";
+  if (!email) emailError = "Please enter your email.";
+  else if (!EMAIL_PATTERN.test(email)) emailError = "Please enter a valid email address.";
+
+  const passwordError = password ? "" : "Please enter your password.";
+  return { emailError, passwordError };
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("loginForm");
+  const emailInput = document.getElementById("email");
+  const passwordInput = document.getElementById("password");
+  const emailError = document.getElementById("emailError");
+  const passwordError = document.getElementById("passwordError");
+  const messageBox = document.getElementById("loginMessage");
+  const loginButton = document.getElementById("loginButton");
+  const toggleButton = document.getElementById("togglePassword");
+
+  // Sent here by another page (e.g. "Adopt Me" while not logged in)
+  if (getRedirectPage()) {
+    showMessage(messageBox, "Please log in to continue.", "info");
+  }
+
+  // Show / hide the password
+  toggleButton.addEventListener("click", () => {
+    const show = passwordInput.type === "password";
+    passwordInput.type = show ? "text" : "password";
+    toggleButton.textContent = show ? "Hide" : "Show";
+    toggleButton.setAttribute("aria-pressed", String(show));
+    toggleButton.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    passwordInput.focus();
+  });
+
+  // Remove an error as soon as the user corrects the field
+  emailInput.addEventListener("input", () => setFieldError(emailInput, emailError, ""));
+  passwordInput.addEventListener("input", () => setFieldError(passwordInput, passwordError, ""));
+
+  let isSubmitting = false;   // true while a login request is on its way
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    console.log("Form submitted"); // debug line
+    if (isSubmitting) return;   // ignore a second submit (double click, Enter key) while waiting
 
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value.trim();
+    const email = emailInput.value.trim();
+    const password = passwordInput.value.trim();   // same as the register page
+
+    // 1. Check the fields before sending anything
+    const errors = validateLogin(email, password);
+    setFieldError(emailInput, emailError, errors.emailError);
+    setFieldError(passwordInput, passwordError, errors.passwordError);
+    if (errors.emailError || errors.passwordError) {
+      (errors.emailError ? emailInput : passwordInput).focus();
+      return;
+    }
+
+    // 2. Send the login request (button disabled so it cannot be sent twice)
+    showMessage(messageBox, "", "");
+    isSubmitting = true;
+    loginButton.disabled = true;
+    loginButton.textContent = "Logging in…";
+    let leavingPage = false;
 
     try {
-      const response = await fetch("http://localhost:5000/api/auth/login", {
+      const response = await fetch(LOGIN_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password })
       });
 
-      const data = await response.json();
-      console.log(data); // debug
+      let data = {};
+      try {
+        data = await response.json();
+      } catch (parseError) {
+        data = {};
+      }
 
-      if (response.ok) {
-
+      if (response.ok && data.token && data.user) {
+        // 3. Save the session and open the right page
         localStorage.setItem("token", data.token);
-localStorage.setItem("role", data.user.role);
-
-
-
-        alert(`Welcome ${data.user.role}!`);
+        localStorage.setItem("role", data.user.role);
         localStorage.setItem("user", JSON.stringify(data.user));
 
-          if (data.user.role === "shelter") {
-          window.location.href = "shelter-dashboard.html";
-        } else {
-          window.location.href = "adopter-dashboard.html";
-        }
+        leavingPage = true;
+        window.location.href = getRedirectPage() || dashboardFor(data.user.role);
+      } else if (response.status === 400 || response.status === 401) {
+        // Wrong email or password: keep the email, clear the password
+        showMessage(messageBox, data.message || "Invalid email or password.", "error");
+        passwordInput.value = "";
+        passwordInput.focus();
       } else {
-        alert(data.message || "Invalid credentials");
+        showMessage(messageBox, "Something went wrong on the server. Please try again later.", "error");
       }
     } catch (error) {
-      console.error("Error:", error);
-      alert("Server error. Please try again later.");
+      console.error("Login request failed:", error);
+      showMessage(messageBox, "Cannot connect to the server. Please try again later.", "error");
+    } finally {
+      if (!leavingPage) {
+        isSubmitting = false;
+        loginButton.disabled = false;
+        loginButton.textContent = "Login";
+      }
     }
   });
 });
