@@ -79,6 +79,10 @@ const options = {
 const specs = swaggerJsdoc(options);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs));
 
+// JSON error answers (e.g. a request body that is not valid JSON) - must stay after all routes
+const { jsonErrorHandler } = require('./middleware/errorHandler');
+app.use(jsonErrorHandler);
+
 
 // Start server
 const PORT = process.env.PORT || 5000;

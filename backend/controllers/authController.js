@@ -56,24 +56,40 @@ async function register(req, res) {
     }
 }
 
+// Login errors: every error answer has the same shape { success: false, code, message }
+// so the login page can show the right message for each case.
+const LOGIN_ERRORS = {
+    MISSING_FIELDS: { status: 400, message: 'Email and password are required' },
+    INVALID_CREDENTIALS: { status: 401, message: 'Invalid email or password' },
+    SERVER_ERROR: { status: 500, message: 'Server error. Please try again later.' }
+};
+
+function sendLoginError(res, code) {
+    const { status, message } = LOGIN_ERRORS[code];
+    return res.status(status).json({ success: false, code, message });
+}
+
 // Login user
+// POST /api/auth/login  body: { email, password }
 async function login(req, res) {
     try {
-        const { email, password } = req.body;
+        const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+        const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
         if (!email || !password) {
-            return res.status(400).json({ message: 'Email and password are required' });
+            return sendLoginError(res, 'MISSING_FIELDS');
         }
 
+        // Same answer for "unknown email" and "wrong password": the message does not say which part was wrong
         const user = await userModel.getUserByEmail(email);
         if (!user) {
-            return res.status(400).json({ message: 'Invalid email or password' });
+            return sendLoginError(res, 'INVALID_CREDENTIALS');
         }
 
         // Compare the typed password with the stored bcrypt hash
         const isMatch = await verifyPassword(password, user.password);
         if (!isMatch) {
-            return res.status(400).json({ message: 'Invalid email or password' });
+            return sendLoginError(res, 'INVALID_CREDENTIALS');
         }
 
         // Create JWT
@@ -83,14 +99,15 @@ async function login(req, res) {
             { expiresIn: '1h' }
         );
 
-        res.status(200).json({ 
-        message: 'Login successful', token,user: 
-        { id: user.user_id, name: user.name, email: user.email, role: user.role } 
-});
-
+        return res.status(200).json({
+            success: true,
+            message: 'Login successful',
+            token,
+            user: { id: user.user_id, name: user.name, email: user.email, role: user.role }
+        });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Server error' ,error: err.message});
+        console.error('Error during login:', err);
+        return sendLoginError(res, 'SERVER_ERROR');
     }
 }
 

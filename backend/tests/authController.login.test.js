@@ -39,12 +39,14 @@ describe('POST /api/auth/login', () => {
         userModel.getUserByEmail.mockResolvedValue(storedUser);
     });
 
-    test('right password: 200 with a token', async () => {
+    test('right password: 200 with success, a token and the user', async () => {
         const res = mockResponse();
-        await login({ body: { email: 'elie@example.com', password: 'secret123' } }, res);
+        await login({ body: { email: ' elie@example.com ', password: 'secret123' } }, res);
 
+        expect(userModel.getUserByEmail).toHaveBeenCalledWith('elie@example.com');
         expect(res.status).toHaveBeenCalledWith(200);
         const body = res.json.mock.calls[0][0];
+        expect(body.success).toBe(true);
         expect(typeof body.token).toBe('string');
         expect(body.user).toEqual({ id: 7, name: 'Elie Test', email: 'elie@example.com', role: 'adopter' });
     });
@@ -65,20 +67,48 @@ describe('POST /api/auth/login', () => {
         logSpy.mockRestore();
     });
 
-    test('wrong password: 400 "Invalid email or password"', async () => {
+    const INVALID = { success: false, code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' };
+
+    test('wrong password: 401 INVALID_CREDENTIALS', async () => {
         const res = mockResponse();
         await login({ body: { email: 'elie@example.com', password: 'wrong-pass' } }, res);
 
-        expect(res.status).toHaveBeenCalledWith(400);
-        expect(res.json).toHaveBeenCalledWith({ message: 'Invalid email or password' });
+        expect(res.status).toHaveBeenCalledWith(401);
+        expect(res.json).toHaveBeenCalledWith(INVALID);
     });
 
-    test('unknown email: same 400 message (does not reveal which part is wrong)', async () => {
+    test('unknown email: the same 401 answer (does not say which part is wrong)', async () => {
         userModel.getUserByEmail.mockResolvedValue(undefined);
         const res = mockResponse();
         await login({ body: { email: 'nobody@example.com', password: 'secret123' } }, res);
 
+        expect(res.status).toHaveBeenCalledWith(401);
+        expect(res.json).toHaveBeenCalledWith(INVALID);
+    });
+
+    test.each([
+        ['email is missing', { password: 'secret123' }],
+        ['password is missing', { email: 'elie@example.com' }],
+        ['email is only spaces', { email: '   ', password: 'secret123' }],
+        ['email is not text', { email: 42, password: 'secret123' }],
+        ['there is no body', undefined],
+    ])('400 MISSING_FIELDS when %s, without asking the database', async (_case, body) => {
+        const res = mockResponse();
+        await login({ body }, res);
+
         expect(res.status).toHaveBeenCalledWith(400);
-        expect(res.json).toHaveBeenCalledWith({ message: 'Invalid email or password' });
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'MISSING_FIELDS', message: 'Email and password are required' });
+        expect(userModel.getUserByEmail).not.toHaveBeenCalled();
+    });
+
+    test('database failure: 500 SERVER_ERROR without internal details', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        userModel.getUserByEmail.mockRejectedValue(new Error('ECONNREFUSED 127.0.0.1:3306'));
+        const res = mockResponse();
+        await login({ body: { email: 'elie@example.com', password: 'secret123' } }, res);
+
+        expect(res.status).toHaveBeenCalledWith(500);
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'SERVER_ERROR', message: 'Server error. Please try again later.' });
+        console.error.mockRestore();
     });
 });

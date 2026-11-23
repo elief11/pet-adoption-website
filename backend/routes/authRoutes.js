@@ -144,10 +144,30 @@ router.get('/check-email', authController.checkEmail);
  *                 token:
  *                   type: string
  *                   example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+ *       400:
+ *         description: Email or password missing, or the body is not valid JSON (code INVALID_JSON)
+ *         content:
+ *           application/json:
+ *             example:
+ *               success: false
+ *               code: "MISSING_FIELDS"
+ *               message: "Email and password are required"
  *       401:
- *         description: Invalid email or password
+ *         description: Unknown email or wrong password (same answer for both)
+ *         content:
+ *           application/json:
+ *             example:
+ *               success: false
+ *               code: "INVALID_CREDENTIALS"
+ *               message: "Invalid email or password"
  *       500:
  *         description: Server error
+ *         content:
+ *           application/json:
+ *             example:
+ *               success: false
+ *               code: "SERVER_ERROR"
+ *               message: "Server error. Please try again later."
  */
 router.post('/login', authController.login);
 

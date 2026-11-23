@@ -30,6 +30,23 @@ function showMessage(box, text, type) {
   box.textContent = text || "";
 }
 
+// Message to show for an error answer from the server.
+// The server answers { success: false, code, message }; the code decides the text shown here.
+function loginErrorMessage(status, data) {
+  switch (data.code) {
+    case "INVALID_CREDENTIALS":
+      return "Invalid email or password. Please check them and try again.";
+    case "MISSING_FIELDS":
+      return "Please enter your email and password.";
+    case "INVALID_JSON":
+      return "The login request could not be read. Please reload the page and try again.";
+  }
+  if (status === 401) return "Invalid email or password. Please check them and try again.";
+  if (status === 429) return data.message || "Too many login attempts. Please wait a moment and try again.";
+  if (status >= 500) return "Something went wrong on the server. Please try again later.";
+  return data.message || "Login failed. Please try again.";
+}
+
 // Returns the message to show for each field, or "" when the field is fine
 function validateLogin(email, password) {
   let emailError = "";
@@ -66,8 +83,17 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Remove an error as soon as the user corrects the field
-  emailInput.addEventListener("input", () => setFieldError(emailInput, emailError, ""));
-  passwordInput.addEventListener("input", () => setFieldError(passwordInput, passwordError, ""));
+  const clearServerError = () => {
+    if (messageBox.classList.contains("error")) showMessage(messageBox, "", "");
+  };
+  emailInput.addEventListener("input", () => {
+    setFieldError(emailInput, emailError, "");
+    clearServerError();
+  });
+  passwordInput.addEventListener("input", () => {
+    setFieldError(passwordInput, passwordError, "");
+    clearServerError();
+  });
 
   let isSubmitting = false;   // true while a login request is on its way
 
@@ -116,17 +142,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
         leavingPage = true;
         window.location.href = getRedirectPage() || dashboardFor(data.user.role);
-      } else if (response.status === 400 || response.status === 401) {
-        // Wrong email or password: keep the email, clear the password
-        showMessage(messageBox, data.message || "Invalid email or password.", "error");
-        passwordInput.value = "";
-        passwordInput.focus();
       } else {
-        showMessage(messageBox, "Something went wrong on the server. Please try again later.", "error");
+        // 4. Show what went wrong
+        showMessage(messageBox, loginErrorMessage(response.status, data), "error");
+
+        const wrongCredentials = data.code === "INVALID_CREDENTIALS" || response.status === 401;
+        if (wrongCredentials) {
+          // Outline both fields in red, keep the email, clear the password so it can be typed again
+          setFieldError(emailInput, emailError, "");
+          setFieldError(passwordInput, passwordError, "");
+          emailInput.setAttribute("aria-invalid", "true");
+          passwordInput.setAttribute("aria-invalid", "true");
+          passwordInput.value = "";
+          passwordInput.focus();
+        }
       }
     } catch (error) {
+      // fetch() itself failed: the backend is not running or there is no connection
       console.error("Login request failed:", error);
-      showMessage(messageBox, "Cannot connect to the server. Please try again later.", "error");
+      showMessage(messageBox, "Cannot connect to the server. Please check your connection and try again.", "error");
     } finally {
       if (!leavingPage) {
         isSubmitting = false;
