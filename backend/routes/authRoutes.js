@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/authController');
 const { validateRegistration } = require('../middleware/validateRegistration');
+const { loginRateLimiter } = require('../middleware/loginRateLimiter');
 
 /**
  * @swagger
@@ -160,6 +161,17 @@ router.get('/check-email', authController.checkEmail);
  *               success: false
  *               code: "INVALID_CREDENTIALS"
  *               message: "Invalid email or password"
+ *       429:
+ *         description: >
+ *           Too many failed logins (5 for the same email from the same computer, or 20 from the same
+ *           computer, within 15 minutes). The Retry-After header and "retryAfter" give the wait in seconds.
+ *         content:
+ *           application/json:
+ *             example:
+ *               success: false
+ *               code: "TOO_MANY_ATTEMPTS"
+ *               message: "Too many failed login attempts. Please try again in 15 minutes."
+ *               retryAfter: 900
  *       500:
  *         description: Server error
  *         content:
@@ -169,6 +181,6 @@ router.get('/check-email', authController.checkEmail);
  *               code: "SERVER_ERROR"
  *               message: "Server error. Please try again later."
  */
-router.post('/login', authController.login);
+router.post('/login', loginRateLimiter, authController.login);
 
 module.exports = router;

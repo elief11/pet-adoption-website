@@ -92,7 +92,11 @@ async function login(req, res) {
             return sendLoginError(res, 'INVALID_CREDENTIALS');
         }
 
-        // Create JWT
+        // Create JWT (valid 1 hour). Without JWT_SECRET in backend/.env no token can be made.
+        if (!process.env.JWT_SECRET) {
+            console.error('Login failed: JWT_SECRET is not set in backend/.env');
+            return sendLoginError(res, 'SERVER_ERROR');
+        }
         const token = jwt.sign(
             { id: user.user_id, role: user.role },
             process.env.JWT_SECRET,

@@ -101,6 +101,33 @@ describe('POST /api/auth/login', () => {
         expect(userModel.getUserByEmail).not.toHaveBeenCalled();
     });
 
+    test('JWT_SECRET missing from .env: 500 SERVER_ERROR and a clear log line', async () => {
+        const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const savedSecret = process.env.JWT_SECRET;
+        delete process.env.JWT_SECRET;
+
+        const res = mockResponse();
+        await login({ body: { email: 'elie@example.com', password: 'secret123' } }, res);
+
+        expect(res.status).toHaveBeenCalledWith(500);
+        expect(res.json.mock.calls[0][0].code).toBe('SERVER_ERROR');
+        expect(errorSpy.mock.calls.map((args) => args.join(' ')).join(' ').includes('JWT_SECRET is not set')).toBe(true);
+
+        process.env.JWT_SECRET = savedSecret;
+        errorSpy.mockRestore();
+    });
+
+    test('the token carries the user id and role and expires after 1 hour', async () => {
+        const jwt = require('jsonwebtoken');
+        const res = mockResponse();
+        await login({ body: { email: 'elie@example.com', password: 'secret123' } }, res);
+
+        const payload = jwt.verify(res.json.mock.calls[0][0].token, process.env.JWT_SECRET);
+        expect(payload.id).toBe(7);
+        expect(payload.role).toBe('adopter');
+        expect(payload.exp - payload.iat).toBe(3600);
+    });
+
     test('database failure: 500 SERVER_ERROR without internal details', async () => {
         jest.spyOn(console, 'error').mockImplementation(() => {});
         userModel.getUserByEmail.mockRejectedValue(new Error('ECONNREFUSED 127.0.0.1:3306'));
