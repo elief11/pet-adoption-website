@@ -16,10 +16,14 @@
 //   401 (no token, token expired or refused) → saved login removed, login page "session expired"
 //   403 (wrong role)                          → the user's own dashboard with a message
 // so a page never shows "no data" for a request the server refused.
+// The browser cannot check a token's signature, so every protected page also asks the server
+// (GET /api/users/me) once it is open: a token the server refuses sends the user to the login
+// page, and a role changed in the browser's saved login is corrected from the server.
 // The server checks every request again (middleware/authMiddleware.js): this file only keeps
 // people from opening pages they cannot use.
 (function () {
   const TOKEN_ISSUER = "pet-adoption-api";   // same "iss" as backend/utils/token.js
+  const PROFILE_URL = "http://localhost:5000/api/users/me";
   const DASHBOARDS = { adopter: "adopter-dashboard.html", shelter: "shelter-dashboard.html" };
   const ROLE_LABELS = { adopter: "adopters", shelter: "shelters" };
   const SESSION_KEYS = ["token", "user", "role"];
@@ -150,9 +154,35 @@
     target.insertBefore(box, target.firstChild);
   }
 
+  // Check the saved login with the server (the signature and the role can only be checked there)
+  async function verifyWithServer() {
+    if (!allowed) return;
+    try {
+      const response = await apiFetch(PROFILE_URL);   // 401 and 403 are handled by apiFetch
+      if (response.status === 404) {                    // the account no longer exists
+        clearSession();
+        goToLogin("expired");
+        return;
+      }
+      if (!response.ok) return;   // server problem: keep the page, the next request will tell
+      const data = await response.json();
+      const real = data && data.user;
+      if (real && real.role !== session.user.role) {
+        localStorage.setItem("user", JSON.stringify({ ...session.user, name: real.name, email: real.email, role: real.role }));
+        localStorage.setItem("role", real.role);
+        if (roles.length > 0 && !roles.includes(real.role)) {
+          window.location.replace(dashboardFor(real.role) + "?denied=" + encodeURIComponent(currentPage()));
+        }
+      }
+    } catch (e) {
+      // server not reachable: the page's own requests will show their error
+    }
+  }
+
   // 2. Every "Logout" link on a protected page removes the whole saved login
   document.addEventListener("DOMContentLoaded", () => {
     showDeniedMessage();
+    verifyWithServer();
     document.querySelectorAll(".btn-logout").forEach((link) => {
       link.addEventListener("click", (e) => {
         e.preventDefault();
