@@ -1165,3 +1165,18 @@ footer {
   margin: 0 auto 20px;
   text-align: center;
 }
+
+/* Edit profile page (profile.html) */
+.form-message.success {
+  background-color: #e6f4ea;
+  color: #1e6b34;
+  border: 1px solid #b7dfc2;
+}
+
+.profile-form-section .form-container {
+  max-width: 460px;
+}
+
+#accountInfo {
+  margin-bottom: 20px;
+}
