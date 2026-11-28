@@ -1,6 +1,6 @@
 // Unit tests for the role checks in middleware/authMiddleware.js (no database needed).
 // req.user is what authenticate puts on the request after checking the JWT.
-const { authorize, requireAdopter } = require('../middleware/authMiddleware');
+const { authorize, requireAdopter, requireShelter } = require('../middleware/authMiddleware');
 
 function mockResponse() {
     const res = {};
@@ -40,6 +40,33 @@ describe('requireAdopter (adopter authorization)', () => {
     test('the role must match exactly (no upper case or spaces)', () => {
         expect(check(requireAdopter, { id: 1, role: 'Adopter' }).next).not.toHaveBeenCalled();
         expect(check(requireAdopter, { id: 1, role: ' adopter' }).next).not.toHaveBeenCalled();
+    });
+});
+
+describe('requireShelter (shelter authorization)', () => {
+    test('shelter: allowed', () => {
+        const { res, next } = check(requireShelter, { id: 14, role: 'shelter' });
+        expect(next).toHaveBeenCalled();
+        expect(res.status).not.toHaveBeenCalled();
+    });
+
+    test('adopter: 403 FORBIDDEN "only for shelters", the controller is not reached', () => {
+        const { res, next } = check(requireShelter, { id: 15, role: 'adopter' });
+        expect(next).not.toHaveBeenCalled();
+        expect(res.status).toHaveBeenCalledWith(403);
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'FORBIDDEN', message: 'Forbidden: this feature is only for shelters' });
+    });
+
+    test('unknown or missing role: 403', () => {
+        expect(check(requireShelter, { id: 1, role: 'admin' }).res.status).toHaveBeenCalledWith(403);
+        expect(check(requireShelter, undefined).res.status).toHaveBeenCalledWith(403);
+    });
+
+    test('adopter and shelter guards never both let the same user through', () => {
+        for (const role of ['adopter', 'shelter', 'admin', undefined]) {
+            const passes = [requireAdopter, requireShelter].filter((guard) => check(guard, { id: 1, role }).next.mock.calls.length > 0);
+            expect(passes.length).toBeLessThanOrEqual(1);
+        }
     });
 });
 

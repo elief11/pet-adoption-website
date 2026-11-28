@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const adoptionController = require('../controllers/adoptionController');
-const { authenticate, authorize, requireAdopter } = require('../middleware/authMiddleware');
+const { authenticate, requireAdopter, requireShelter } = require('../middleware/authMiddleware');
 
 
 /**
@@ -100,7 +100,7 @@ router.get('/my', authenticate, requireAdopter, adoptionController.getMyRequests
  *       403:
  *         description: Forbidden
  */
-router.get('/', authenticate, authorize('shelter'), adoptionController.getAllRequests);
+router.get('/', authenticate, requireShelter, adoptionController.getAllRequests);
 
 
 
@@ -142,7 +142,7 @@ router.get('/', authenticate, authorize('shelter'), adoptionController.getAllReq
  *       403:
  *         description: Forbidden
  */
-router.put('/:id', authenticate, authorize('shelter'), adoptionController.updateStatus);
+router.put('/:id', authenticate, requireShelter, adoptionController.updateStatus);
 
 
 

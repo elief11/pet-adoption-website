@@ -50,4 +50,8 @@ const authorize = (...roles) => {
 // (submit an adoption request, see their own requests and adopted pets)
 const requireAdopter = authorize('adopter');
 
-module.exports = { authenticate, authorize, requireAdopter, ROLES };
+// Shelter authorization: features only shelters may use
+// (add, edit and delete pets, see their own pets, see and answer adoption requests)
+const requireShelter = authorize('shelter');
+
+module.exports = { authenticate, authorize, requireAdopter, requireShelter, ROLES };
