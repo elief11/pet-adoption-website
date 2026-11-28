@@ -1158,3 +1158,10 @@ footer {
   .how-it-works .steps { padding: 0 8px; }
   .why-adopt, .how-it-works { padding: 36px 14px; }
 }
+
+/* "That page is only for shelters…" message at the top of a dashboard (js/auth.js) */
+.form-message.access-denied {
+  max-width: 640px;
+  margin: 0 auto 20px;
+  text-align: center;
+}

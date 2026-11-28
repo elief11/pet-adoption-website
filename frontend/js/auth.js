@@ -10,6 +10,12 @@
 //   - logged in with another role       → the user's own dashboard (?denied=<this page>)
 //   - allowed                           → the page loads; PetAuth.user / PetAuth.token are ready
 // While the user is being sent away the page stays hidden, so no protected content is shown.
+//
+// Unauthorized access after the page has loaded (task 239): pages call the server through
+// PetAuth.apiFetch(), which adds the login token and handles the server's refusals in one place:
+//   401 (no token, token expired or refused) → saved login removed, login page "session expired"
+//   403 (wrong role)                          → the user's own dashboard with a message
+// so a page never shows "no data" for a request the server refused.
 // The server checks every request again (middleware/authMiddleware.js): this file only keeps
 // people from opening pages they cannot use.
 (function () {
@@ -17,6 +23,17 @@
   const DASHBOARDS = { adopter: "adopter-dashboard.html", shelter: "shelter-dashboard.html" };
   const ROLE_LABELS = { adopter: "adopters", shelter: "shelters" };
   const SESSION_KEYS = ["token", "user", "role"];
+  // Role needed by each protected page (same list as js/login.js), used for the "not for you" message
+  const PAGE_ROLES = {
+    "shelter-dashboard.html": "shelter",
+    "shelter-pets.html": "shelter",
+    "add-pet.html": "shelter",
+    "edit-pet.html": "shelter",
+    "requests.html": "shelter",
+    "adopter-dashboard.html": "adopter",
+    "my-requests.html": "adopter",
+    "my-pets.html": "adopter"
+  };
 
   function readSession() {
     const token = localStorage.getItem("token");
@@ -92,8 +109,50 @@
     document.documentElement.style.display = "none";
   }
 
+  // Calls the API with the login token. Answers the Response for every status except
+  // 401 and 403: then the user is sent away and the returned promise never settles,
+  // so the page code stops and shows nothing for a refused request.
+  async function apiFetch(url, options = {}) {
+    const headers = new Headers(options.headers || {});
+    if (allowed) headers.set("Authorization", "Bearer " + session.token);
+    if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+
+    const response = await fetch(url, { ...options, headers });
+
+    if (response.status === 401) {
+      clearSession();
+      goToLogin("expired");
+      return new Promise(() => {});
+    }
+    if (response.status === 403) {
+      const role = allowed ? session.user.role : null;
+      window.location.replace(role ? dashboardFor(role) + "?denied=" + encodeURIComponent(currentPage()) : "login.html");
+      return new Promise(() => {});
+    }
+    return response;
+  }
+
+  // "That page is only for shelters. You were brought back to your dashboard."
+  // shown at the top of the dashboard after a refused page (?denied=<page>)
+  function showDeniedMessage() {
+    const denied = new URLSearchParams(window.location.search).get("denied");
+    if (!denied || !allowed) return;
+    const neededRole = PAGE_ROLES[denied.toLowerCase()];
+    const box = document.createElement("div");
+    box.className = "form-message info access-denied";
+    box.setAttribute("role", "alert");
+    box.textContent = neededRole
+      ? "That page is only for " + ROLE_LABELS[neededRole] + ". You were brought back to your dashboard."
+      : "You cannot open that page with this account. You were brought back to your dashboard.";
+    const target = document.querySelector("main, section, .dashboard") || document.body;
+    target.insertBefore(box, target.firstChild);
+  }
+
   // 2. Every "Logout" link on a protected page removes the whole saved login
   document.addEventListener("DOMContentLoaded", () => {
+    showDeniedMessage();
     document.querySelectorAll(".btn-logout").forEach((link) => {
       link.addEventListener("click", (e) => {
         e.preventDefault();
@@ -111,6 +170,7 @@
     dashboardFor,
     clearSession,
     goToLogin,
-    logout
+    logout,
+    apiFetch
   };
 })();

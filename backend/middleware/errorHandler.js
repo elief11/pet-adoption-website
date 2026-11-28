@@ -29,4 +29,10 @@ function jsonErrorHandler(err, req, res, next) {
   return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Server error. Please try again later.' });
 }
 
-module.exports = { jsonErrorHandler };
+// Unknown API route (e.g. GET /api/users/everyone): JSON 404 instead of Express's HTML page,
+// so a page or tool calling the API always gets { success, code, message }.
+function apiNotFound(req, res) {
+  res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'This API endpoint does not exist' });
+}
+
+module.exports = { jsonErrorHandler, apiNotFound };

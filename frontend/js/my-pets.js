@@ -13,7 +13,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const fetchMyPets = async () => {
     try {
       // Fetch only the logged-in adopter's pets
-      const response = await fetch("http://localhost:5000/api/adoptions/my/adopted", {
+      const response = await PetAuth.apiFetch("http://localhost:5000/api/adoptions/my/adopted", {
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`

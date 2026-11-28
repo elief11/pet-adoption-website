@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Fetch pets for this shelter
   const fetchShelterPets = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/pets/my-pets", {
+      const response = await PetAuth.apiFetch("http://localhost:5000/api/pets/my-pets", {
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`
@@ -68,7 +68,7 @@ document.addEventListener("DOMContentLoaded", () => {
           if (!petId) return;
           if (confirm("Are you sure you want to delete this pet?")) {
             try {
-              const response = await fetch(`http://localhost:5000/api/pets/${petId}`, {
+              const response = await PetAuth.apiFetch(`http://localhost:5000/api/pets/${petId}`, {
                 method: "DELETE",
                 headers: {
                   "Content-Type": "application/json",

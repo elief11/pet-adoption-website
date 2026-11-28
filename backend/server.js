@@ -84,8 +84,9 @@ const options = {
 const specs = swaggerJsdoc(options);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs));
 
-// JSON error answers (e.g. a request body that is not valid JSON) - must stay after all routes
-const { jsonErrorHandler } = require('./middleware/errorHandler');
+// JSON error answers (e.g. a request body that is not valid JSON, an unknown /api route) - must stay after all routes
+const { jsonErrorHandler, apiNotFound } = require('./middleware/errorHandler');
+app.use('/api', apiNotFound);
 app.use(jsonErrorHandler);
 
 

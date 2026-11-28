@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Fetch all adoption requests (for shelter)
   async function fetchAdoptionRequests() {
     try {
-      const response = await fetch("http://localhost:5000/api/adoptions", {
+      const response = await PetAuth.apiFetch("http://localhost:5000/api/adoptions", {
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`
@@ -100,7 +100,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Update request status
   async function updateStatus(id, status) {
     try {
-      const response = await fetch(`http://localhost:5000/api/adoptions/${id}`, {
+      const response = await PetAuth.apiFetch(`http://localhost:5000/api/adoptions/${id}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",

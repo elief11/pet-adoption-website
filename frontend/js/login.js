@@ -152,6 +152,9 @@ document.addEventListener("DOMContentLoaded", () => {
   } else if (session && session.expired) {
     clearSession();
     showMessage(messageBox, "Your session has expired. Please log in again.", "info");
+  } else if (new URLSearchParams(window.location.search).get("reason") === "expired") {
+    // Sent here by js/auth.js: the saved login had expired or the server refused it
+    showMessage(messageBox, "Your session has expired. Please log in again.", "info");
   } else if (getRedirectPage()) {
     // Sent here by another page (e.g. "Adopt Me" or a page that needs an account)
     showMessage(messageBox, "Please log in to continue.", "info");

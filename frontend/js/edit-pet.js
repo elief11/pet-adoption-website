@@ -16,7 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Fetch pet details
   const fetchPet = async () => {
     try {
-      const response = await fetch(`http://localhost:5000/api/pets/${petId}`, {
+      const response = await PetAuth.apiFetch(`http://localhost:5000/api/pets/${petId}`, {
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`
@@ -91,7 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
     try {
-      const response = await fetch(`http://localhost:5000/api/pets/${petId}`, {
+      const response = await PetAuth.apiFetch(`http://localhost:5000/api/pets/${petId}`, {
         method: "PUT",
         headers: {
           "Authorization": `Bearer ${token}`

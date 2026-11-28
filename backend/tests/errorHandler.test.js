@@ -56,3 +56,14 @@ describe('jsonErrorHandler', () => {
         expect(res.status).not.toHaveBeenCalled();
     });
 });
+
+describe('apiNotFound', () => {
+    const { apiNotFound } = require('../middleware/errorHandler');
+
+    test('unknown API route: JSON 404 NOT_FOUND instead of an HTML page', () => {
+        const res = mockResponse();
+        apiNotFound({ method: 'GET', originalUrl: '/api/users/everyone' }, res);
+        expect(res.status).toHaveBeenCalledWith(404);
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'NOT_FOUND', message: 'This API endpoint does not exist' });
+    });
+});

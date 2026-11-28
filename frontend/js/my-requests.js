@@ -7,7 +7,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const fetchMyRequests = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/adoptions/my", {
+      const response = await PetAuth.apiFetch("http://localhost:5000/api/adoptions/my", {
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`
