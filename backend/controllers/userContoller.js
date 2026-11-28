@@ -2,13 +2,14 @@
 // (Old admin functions getAllUsers / deleteUser were removed: their routes were never enabled.)
 
 const userModel = require('../models/userModel');
+const { hashPassword } = require('../utils/password');
 
 // Save profile changes
-// PUT /api/users/:id   body: { name, email } (each one optional)
+// PUT /api/users/:id   body: { name, email, password } (each one optional; password = the new password)
 // Answers { success, message, user } with the updated profile (never the password).
 async function updateProfile(req, res) {
   const userId = req.params.id;
-  const { name, email } = req.body || {};
+  const { name, email, password } = req.body || {};
 
   try {
     const changes = {};
@@ -17,6 +18,9 @@ async function updateProfile(req, res) {
     }
     if (typeof email === 'string' && email.trim()) {
       changes.email = email.trim().toLowerCase();   // stored like at registration
+    }
+    if (typeof password === 'string' && password !== '') {
+      changes.passwordHash = await hashPassword(password);   // the plain password is never stored
     }
 
     if (Object.keys(changes).length === 0) {

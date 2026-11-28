@@ -56,6 +56,12 @@ describe('userModel.updateProfile', () => {
         expect(db.query.mock.calls[0]).toEqual(['UPDATE users SET name = ?, email = ? WHERE user_id = ?', ['New Name', 'new@example.com', 15]]);
     });
 
+    test('updates the password column with the given hash', async () => {
+        const hash = '$2b$10$PIUhda4zMUAQ3Q/SNDpf3egf.bpYmLK1aywn4xx0LzHQertHOP9JG';
+        await userModel.updateProfile(15, { passwordHash: hash });
+        expect(db.query.mock.calls[0]).toEqual(['UPDATE users SET password = ? WHERE user_id = ?', [hash, 15]]);
+    });
+
     test('unknown user: null', async () => {
         db.query.mockResolvedValueOnce([{ affectedRows: 0 }]);
         expect(await userModel.updateProfile(999, { name: 'X' })).toBeNull();

@@ -5,6 +5,7 @@ jest.mock('../models/userModel', () => ({
     updateProfile: jest.fn()
 }));
 
+const bcrypt = require('bcrypt');
 const userModel = require('../models/userModel');
 const { updateProfile } = require('../controllers/userContoller');
 
@@ -92,5 +93,27 @@ describe('updateProfile – email', () => {
         await run({ name: 'Elie', email: 'elie@example.com' });
         expect(userModel.updateProfile).toHaveBeenCalledTimes(1);
         expect(userModel.updateProfile.mock.calls[0][1]).toEqual({ name: 'Elie', email: 'elie@example.com' });
+    });
+});
+
+describe('updateProfile – password', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        userModel.updateProfile.mockImplementation(async (userId, changes) => ({ ...savedUser }));
+    });
+
+    test('a new password is saved as passwordHash, never as the plain password', async () => {
+        const res = await run({ password: 'NewPass-2026' });
+
+        const changes = userModel.updateProfile.mock.calls[0][1];
+        expect(Object.keys(changes)).toEqual(['passwordHash']);
+        expect(changes.passwordHash).not.toBe('NewPass-2026');
+        expect(await bcrypt.compare('NewPass-2026', changes.passwordHash)).toBe(true);
+        expect(res.status).toHaveBeenCalledWith(200);
+    });
+
+    test('an empty password means "keep the current one"', async () => {
+        await run({ name: 'Elie', password: '' });
+        expect(userModel.updateProfile.mock.calls[0][1]).toEqual({ name: 'Elie' });
     });
 });
