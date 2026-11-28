@@ -1,5 +1,7 @@
-// Unit tests for the profile update (controllers/userContoller.js → updateProfile).
+// Unit tests for the profile controller (controllers/userContoller.js): getProfile and updateProfile.
 // The user model is replaced by a fake, so no MySQL database is needed.
+// The body is already checked by middleware/validateProfileUpdate.js before updateProfile runs
+// (see tests/validateProfileUpdate.test.js), so these tests send valid data.
 jest.mock('../models/userModel', () => ({
     getPublicUserById: jest.fn(),
     isEmailTakenByOther: jest.fn(),
@@ -8,7 +10,7 @@ jest.mock('../models/userModel', () => ({
 
 const bcrypt = require('bcrypt');
 const userModel = require('../models/userModel');
-const { updateProfile } = require('../controllers/userContoller');
+const { getProfile, updateProfile } = require('../controllers/userContoller');
 
 function mockResponse() {
     const res = {};
@@ -25,11 +27,18 @@ async function run(body, id = '15') {
     return res;
 }
 
-describe('updateProfile – name', () => {
-    beforeEach(() => {
-        jest.clearAllMocks();
-        userModel.updateProfile.mockImplementation(async (userId, changes) => ({ ...savedUser, ...changes }));
+function resetFakes() {
+    jest.clearAllMocks();
+    userModel.getPublicUserById.mockResolvedValue(savedUser);
+    userModel.isEmailTakenByOther.mockResolvedValue(false);
+    userModel.updateProfile.mockImplementation(async (userId, changes) => {
+        const { passwordHash, ...visible } = changes;
+        return { ...savedUser, ...visible };
     });
+}
+
+describe('updateProfile – name', () => {
+    beforeEach(resetFakes);
 
     test('saves the new name and answers 200 with the updated profile', async () => {
         const res = await run({ name: 'QA Adopter Renamed' });
@@ -49,40 +58,13 @@ describe('updateProfile – name', () => {
     });
 
     test('the answer never contains a password', async () => {
-        const res = await run({ name: 'Elie' });
+        const res = await run({ name: 'Elie', password: 'NewPass-2026' });
         expect(JSON.stringify(res.json.mock.calls[0][0])).not.toMatch(/password/i);
-    });
-
-    test('nothing to change: 400 NO_CHANGES and nothing is saved', async () => {
-        const res = await run({});
-        expect(res.status).toHaveBeenCalledWith(400);
-        expect(res.json.mock.calls[0][0].code).toBe('NO_CHANGES');
-        expect(userModel.updateProfile).not.toHaveBeenCalled();
-    });
-
-    test('user not found: 404 USER_NOT_FOUND', async () => {
-        userModel.updateProfile.mockResolvedValue(null);
-        const res = await run({ name: 'Elie' }, '999');
-        expect(res.status).toHaveBeenCalledWith(404);
-        expect(res.json.mock.calls[0][0].code).toBe('USER_NOT_FOUND');
-    });
-
-    test('database error: 500 SERVER_ERROR instead of a crash', async () => {
-        userModel.updateProfile.mockRejectedValue(new Error('connection lost'));
-        const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
-        const res = await run({ name: 'Elie' });
-        expect(res.status).toHaveBeenCalledWith(500);
-        expect(res.json.mock.calls[0][0].code).toBe('SERVER_ERROR');
-        spy.mockRestore();
     });
 });
 
 describe('updateProfile – email', () => {
-    beforeEach(() => {
-        jest.clearAllMocks();
-        userModel.isEmailTakenByOther.mockResolvedValue(false);
-        userModel.updateProfile.mockImplementation(async (userId, changes) => ({ ...savedUser, ...changes }));
-    });
+    beforeEach(resetFakes);
 
     test('saves the new email, trimmed and lower-cased like at registration', async () => {
         const res = await run({ email: '  New.Address@Example.COM ' });
@@ -98,11 +80,39 @@ describe('updateProfile – email', () => {
     });
 });
 
-describe('updateProfile – password', () => {
-    beforeEach(() => {
-        jest.clearAllMocks();
-        userModel.updateProfile.mockImplementation(async (userId, changes) => ({ ...savedUser }));
+describe('updateProfile – email uniqueness', () => {
+    beforeEach(resetFakes);
+
+    test('checks the new email against the OTHER accounts, then saves it', async () => {
+        const res = await run({ email: 'free@example.com' });
+        expect(userModel.isEmailTakenByOther).toHaveBeenCalledWith('free@example.com', '15');
+        expect(res.status).toHaveBeenCalledWith(200);
     });
+
+    test('email of another account: 409 EMAIL_TAKEN and nothing is saved', async () => {
+        userModel.isEmailTakenByOther.mockResolvedValue(true);
+        const res = await run({ name: 'Elie', email: 'shelter.qa@example.com' });
+
+        expect(res.status).toHaveBeenCalledWith(409);
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'EMAIL_TAKEN', message: 'This email is already used by another account' });
+        expect(userModel.updateProfile).not.toHaveBeenCalled();
+    });
+
+    test('duplicate caught by the database (two requests at once): 409 EMAIL_TAKEN', async () => {
+        userModel.updateProfile.mockRejectedValue(Object.assign(new Error('Duplicate entry'), { code: 'ER_DUP_ENTRY' }));
+        const res = await run({ email: 'raced@example.com' });
+        expect(res.status).toHaveBeenCalledWith(409);
+        expect(res.json.mock.calls[0][0].code).toBe('EMAIL_TAKEN');
+    });
+
+    test('no email in the request: the uniqueness check is skipped', async () => {
+        await run({ name: 'Elie' });
+        expect(userModel.isEmailTakenByOther).not.toHaveBeenCalled();
+    });
+});
+
+describe('updateProfile – password', () => {
+    beforeEach(resetFakes);
 
     test('a new password is saved as passwordHash, never as the plain password', async () => {
         const res = await run({ password: 'NewPass-2026' });
@@ -135,37 +145,78 @@ describe('updateProfile – password', () => {
     });
 });
 
-describe('updateProfile – email uniqueness', () => {
-    beforeEach(() => {
-        jest.clearAllMocks();
-        userModel.isEmailTakenByOther.mockResolvedValue(false);
-        userModel.updateProfile.mockImplementation(async (userId, changes) => ({ ...savedUser, ...changes }));
+describe('updateProfile – saving only real changes', () => {
+    beforeEach(resetFakes);
+
+    test('reads the current profile of the user first', async () => {
+        await run({ name: 'Elie' });
+        expect(userModel.getPublicUserById).toHaveBeenCalledWith('15');
     });
 
-    test('checks the new email against the OTHER accounts, then saves it', async () => {
-        const res = await run({ email: 'free@example.com' });
-        expect(userModel.isEmailTakenByOther).toHaveBeenCalledWith('free@example.com', '15');
+    test('same name and email as now: 200 "No changes to save", nothing is written', async () => {
+        const res = await run({ name: 'QA Adopter', email: 'ADOPTER.QA@example.com' });
         expect(res.status).toHaveBeenCalledWith(200);
+        expect(res.json).toHaveBeenCalledWith({ success: true, message: 'No changes to save', user: savedUser });
+        expect(userModel.updateProfile).not.toHaveBeenCalled();
+        expect(userModel.isEmailTakenByOther).not.toHaveBeenCalled();
     });
 
-    test('email of another account: 409 EMAIL_TAKEN and nothing is saved', async () => {
-        userModel.isEmailTakenByOther.mockResolvedValue(true);
-        const res = await run({ name: 'Elie', email: 'shelter.qa@example.com' });
+    test('only the changed field is written', async () => {
+        await run({ name: 'QA Adopter', email: 'new@example.com' });
+        expect(userModel.updateProfile.mock.calls[0][1]).toEqual({ email: 'new@example.com' });
+    });
 
-        expect(res.status).toHaveBeenCalledWith(409);
-        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'EMAIL_TAKEN', message: 'This email is already used by another account' });
+    test('nothing sent at all: 400 NO_CHANGES', async () => {
+        const res = await run({});
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.json.mock.calls[0][0].code).toBe('NO_CHANGES');
         expect(userModel.updateProfile).not.toHaveBeenCalled();
     });
 
-    test('duplicate caught by the database (two requests at once): 409 EMAIL_TAKEN', async () => {
-        userModel.updateProfile.mockRejectedValue(Object.assign(new Error('Duplicate entry'), { code: 'ER_DUP_ENTRY' }));
-        const res = await run({ email: 'raced@example.com' });
-        expect(res.status).toHaveBeenCalledWith(409);
-        expect(res.json.mock.calls[0][0].code).toBe('EMAIL_TAKEN');
+    test('account deleted in the meantime: 404 USER_NOT_FOUND, nothing is written', async () => {
+        userModel.getPublicUserById.mockResolvedValue(null);
+        const res = await run({ name: 'Elie' }, '999');
+        expect(res.status).toHaveBeenCalledWith(404);
+        expect(res.json.mock.calls[0][0].code).toBe('USER_NOT_FOUND');
+        expect(userModel.updateProfile).not.toHaveBeenCalled();
     });
 
-    test('no email in the request: the uniqueness check is skipped', async () => {
-        await run({ name: 'Elie' });
-        expect(userModel.isEmailTakenByOther).not.toHaveBeenCalled();
+    test('database error: 500 SERVER_ERROR instead of a crash', async () => {
+        userModel.updateProfile.mockRejectedValue(new Error('connection lost'));
+        const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const res = await run({ name: 'Elie' });
+        expect(res.status).toHaveBeenCalledWith(500);
+        expect(res.json.mock.calls[0][0].code).toBe('SERVER_ERROR');
+        spy.mockRestore();
+    });
+});
+
+describe('getProfile (GET /api/users/me)', () => {
+    beforeEach(resetFakes);
+
+    test('answers 200 with the logged-in user\'s profile, without a password', async () => {
+        const res = mockResponse();
+        await getProfile({ user: { id: 15, role: 'adopter' } }, res);
+
+        expect(userModel.getPublicUserById).toHaveBeenCalledWith(15);
+        expect(res.status).toHaveBeenCalledWith(200);
+        expect(res.json).toHaveBeenCalledWith({ success: true, user: savedUser });
+        expect(JSON.stringify(res.json.mock.calls[0][0])).not.toMatch(/password/i);
+    });
+
+    test('account not found: 404 USER_NOT_FOUND', async () => {
+        userModel.getPublicUserById.mockResolvedValue(null);
+        const res = mockResponse();
+        await getProfile({ user: { id: 999, role: 'adopter' } }, res);
+        expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    test('database error: 500 SERVER_ERROR', async () => {
+        userModel.getPublicUserById.mockRejectedValue(new Error('connection lost'));
+        const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const res = mockResponse();
+        await getProfile({ user: { id: 15, role: 'adopter' } }, res);
+        expect(res.status).toHaveBeenCalledWith(500);
+        spy.mockRestore();
     });
 });

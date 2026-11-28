@@ -10,6 +10,25 @@ const { validateProfileUpdate } = require('../middleware/validateProfileUpdate')
 
 /**
  * @swagger
+ * /api/users/me:
+ *   get:
+ *     summary: Profile of the logged-in user (shown on the edit profile page)
+ *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: "{ success, user: { id, name, email, role, createdAt } } - never the password"
+ *       401:
+ *         description: NO_TOKEN, INVALID_TOKEN or TOKEN_EXPIRED
+ *       404:
+ *         description: USER_NOT_FOUND
+ */
+router.get('/me', authenticate, userController.getProfile);
+
+
+/**
+ * @swagger
  * /api/users/{id}:
  *   put:
  *     summary: Update user profile information
@@ -42,7 +61,7 @@ const { validateProfileUpdate } = require('../middleware/validateProfileUpdate')
  *                 example: "NewSecurePassword123"
  *     responses:
  *       200:
- *         description: User profile updated successfully
+ *         description: "Profile updated successfully (or \"No changes to save\"); the answer holds the saved profile"
  *         content:
  *           application/json:
  *             schema:
@@ -53,13 +72,15 @@ const { validateProfileUpdate } = require('../middleware/validateProfileUpdate')
  *                   example: true
  *                 message:
  *                   type: string
- *                   example: "Profile updated successfully!"
+ *                   example: "Profile updated successfully"
  *       400:
  *         description: VALIDATION_ERROR - invalid name, email or password (message says which), or nothing to update
  *       401:
  *         description: Unauthorized
  *       404:
- *         description: User not found
+ *         description: USER_NOT_FOUND
+ *       409:
+ *         description: EMAIL_TAKEN - the new email belongs to another account
  *       500:
  *         description: Server error
  */
