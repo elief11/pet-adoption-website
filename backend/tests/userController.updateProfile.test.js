@@ -21,9 +21,10 @@ function mockResponse() {
 
 const savedUser = { id: 15, name: 'QA Adopter', email: 'adopter.qa@example.com', role: 'adopter', createdAt: '2026-11-29T00:00:00.000Z' };
 
-async function run(body, id = '15') {
+// The logged-in user comes from the token (req.user), set by authenticate
+async function run(body, userId = 15) {
     const res = mockResponse();
-    await updateProfile({ params: { id }, body }, res);
+    await updateProfile({ params: {}, user: { id: userId, role: 'adopter' }, body }, res);
     return res;
 }
 
@@ -43,7 +44,7 @@ describe('updateProfile – name', () => {
     test('saves the new name and answers 200 with the updated profile', async () => {
         const res = await run({ name: 'QA Adopter Renamed' });
 
-        expect(userModel.updateProfile).toHaveBeenCalledWith('15', { name: 'QA Adopter Renamed' });
+        expect(userModel.updateProfile).toHaveBeenCalledWith(15, { name: 'QA Adopter Renamed' });
         expect(res.status).toHaveBeenCalledWith(200);
         expect(res.json).toHaveBeenCalledWith({
             success: true,
@@ -68,7 +69,7 @@ describe('updateProfile – email', () => {
 
     test('saves the new email, trimmed and lower-cased like at registration', async () => {
         const res = await run({ email: '  New.Address@Example.COM ' });
-        expect(userModel.updateProfile).toHaveBeenCalledWith('15', { email: 'new.address@example.com' });
+        expect(userModel.updateProfile).toHaveBeenCalledWith(15, { email: 'new.address@example.com' });
         expect(res.status).toHaveBeenCalledWith(200);
         expect(res.json.mock.calls[0][0].user.email).toBe('new.address@example.com');
     });
@@ -85,7 +86,7 @@ describe('updateProfile – email uniqueness', () => {
 
     test('checks the new email against the OTHER accounts, then saves it', async () => {
         const res = await run({ email: 'free@example.com' });
-        expect(userModel.isEmailTakenByOther).toHaveBeenCalledWith('free@example.com', '15');
+        expect(userModel.isEmailTakenByOther).toHaveBeenCalledWith('free@example.com', 15);
         expect(res.status).toHaveBeenCalledWith(200);
     });
 
@@ -148,9 +149,15 @@ describe('updateProfile – password', () => {
 describe('updateProfile – saving only real changes', () => {
     beforeEach(resetFakes);
 
+    test('always changes the logged-in user, never an id from the URL', async () => {
+        const res = mockResponse();
+        await updateProfile({ params: { id: '14' }, user: { id: 15, role: 'adopter' }, body: { name: 'Elie' } }, res);
+        expect(userModel.updateProfile.mock.calls[0][0]).toBe(15);
+    });
+
     test('reads the current profile of the user first', async () => {
         await run({ name: 'Elie' });
-        expect(userModel.getPublicUserById).toHaveBeenCalledWith('15');
+        expect(userModel.getPublicUserById).toHaveBeenCalledWith(15);
     });
 
     test('same name and email as now: 200 "No changes to save", nothing is written', async () => {
@@ -175,7 +182,7 @@ describe('updateProfile – saving only real changes', () => {
 
     test('account deleted in the meantime: 404 USER_NOT_FOUND, nothing is written', async () => {
         userModel.getPublicUserById.mockResolvedValue(null);
-        const res = await run({ name: 'Elie' }, '999');
+        const res = await run({ name: 'Elie' }, 999);
         expect(res.status).toHaveBeenCalledWith(404);
         expect(res.json.mock.calls[0][0].code).toBe('USER_NOT_FOUND');
         expect(userModel.updateProfile).not.toHaveBeenCalled();

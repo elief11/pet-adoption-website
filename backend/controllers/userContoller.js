@@ -26,11 +26,14 @@ async function getProfile(req, res) {
 // Save profile changes
 // The body was checked and cleaned by middleware/validateProfileUpdate.js (see routes/userRoutes.js),
 // so name/email/password here are valid and only the fields to change are present.
-// PUT /api/users/:id   body: { name, email, password } (each one optional; password = the new password)
+// PUT /api/users/me (or PUT /api/users/:id with the user's own id, checked by allowOwnAccountOnly)
+//   body: { name, email, password } (each one optional; password = the new password)
+// The account changed is ALWAYS the logged-in user's (req.user.id from the token), never an id
+// taken from the URL or the body.
 // Answers { success, message, user } with the saved profile (never the password).
 // Only what really changed is written: a name or email equal to the current one is skipped.
 async function updateProfile(req, res) {
-  const userId = req.params.id;
+  const userId = req.user.id;
   const { name, email, password } = req.body || {};
 
   try {

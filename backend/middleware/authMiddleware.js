@@ -54,4 +54,17 @@ const requireAdopter = authorize('adopter');
 // (add, edit and delete pets, see their own pets, see and answer adoption requests)
 const requireShelter = authorize('shelter');
 
-module.exports = { authenticate, authorize, requireAdopter, requireShelter, ROLES };
+// Own account only: for routes with the user's id in the URL (PUT /api/users/:id).
+// A logged-in user may only act on their own account: another id gets 403 FORBIDDEN,
+// so nobody can change someone else's name, email or password.
+const allowOwnAccountOnly = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({ success: false, code: 'NO_TOKEN', message: 'Unauthorized: No token' });
+  }
+  if (String(req.params.id) !== String(req.user.id)) {
+    return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Forbidden: you can only change your own profile' });
+  }
+  next();
+};
+
+module.exports = { authenticate, authorize, requireAdopter, requireShelter, allowOwnAccountOnly, ROLES };
