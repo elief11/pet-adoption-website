@@ -114,6 +114,21 @@ describe('updateProfile – password', () => {
         expect(res.status).toHaveBeenCalledWith(200);
     });
 
+    test('the hash is made with the configured bcrypt cost (BCRYPT_SALT_ROUNDS, default 10)', async () => {
+        await run({ password: 'NewPass-2026' });
+        const { getSaltRounds } = require('../utils/password');
+        const hash = userModel.updateProfile.mock.calls[0][1].passwordHash;
+        expect(hash).toMatch(/^\$2[aby]\$\d{2}\$/);
+        expect(parseInt(hash.split('$')[2], 10)).toBe(getSaltRounds());
+    });
+
+    test('a new hash every time, even for the same password (random salt)', async () => {
+        await run({ password: 'NewPass-2026' });
+        await run({ password: 'NewPass-2026' });
+        const [first, second] = userModel.updateProfile.mock.calls.map((call) => call[1].passwordHash);
+        expect(first).not.toBe(second);
+    });
+
     test('an empty password means "keep the current one"', async () => {
         await run({ name: 'Elie', password: '' });
         expect(userModel.updateProfile.mock.calls[0][1]).toEqual({ name: 'Elie' });

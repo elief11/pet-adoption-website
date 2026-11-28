@@ -62,6 +62,12 @@ describe('userModel.updateProfile', () => {
         expect(db.query.mock.calls[0]).toEqual(['UPDATE users SET password = ? WHERE user_id = ?', [hash, 15]]);
     });
 
+    test('a plain password is refused and nothing is sent to the database', async () => {
+        await expect(userModel.updateProfile(15, { passwordHash: 'NewPass-2026' })).rejects.toThrow('bcrypt hash');
+        await expect(userModel.updateProfile(15, { name: 'X', passwordHash: '' })).rejects.toThrow(Error);
+        expect(db.query).not.toHaveBeenCalled();
+    });
+
     test('unknown user: null', async () => {
         db.query.mockResolvedValueOnce([{ affectedRows: 0 }]);
         expect(await userModel.updateProfile(999, { name: 'X' })).toBeNull();

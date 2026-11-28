@@ -99,7 +99,9 @@ async function getPublicUserById(userId) {
 // or null when no user has this id. Only the fields present in `changes` are written:
 //   name  → users.name
 //   email        → users.email (already trimmed and lower-cased by the caller)
-//   passwordHash → users.password (the hash of the new password, see utils/password.js)
+//   passwordHash → users.password (the bcrypt hash of the new password, see utils/password.js)
+// Like createUser and updatePasswordHash, a passwordHash that is not a bcrypt hash is refused,
+// so a plain password can never be stored by mistake.
 async function updateProfile(userId, changes = {}) {
     const fields = [];
     const values = [];
@@ -113,6 +115,9 @@ async function updateProfile(userId, changes = {}) {
         values.push(changes.email);
     }
     if (changes.passwordHash !== undefined) {
+        if (!isBcryptHash(changes.passwordHash)) {
+            throw new Error('updateProfile expects a bcrypt hash, not a plain password');
+        }
         fields.push('password = ?');
         values.push(changes.passwordHash);
     }
