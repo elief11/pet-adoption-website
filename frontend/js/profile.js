@@ -1,6 +1,24 @@
 // Edit profile page (profile.html): change name, email and/or password of the logged-in user.
 const PROFILE_URL = "http://localhost:5000/api/users/me";
 
+const ROLE_NAMES = { adopter: "Adopter", shelter: "Shelter" };
+
+// "Adopter account · member since 29 Nov 2026"
+function describeAccount(user) {
+  let text = `${ROLE_NAMES[user.role] || "User"} account`;
+  const since = user.createdAt ? new Date(user.createdAt) : null;
+  if (since && !isNaN(since)) {
+    text += ` · member since ${since.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+  }
+  return text;
+}
+
+// Keep the saved login in step with the server (name and email are shown on other pages)
+function rememberUser(user) {
+  const saved = JSON.parse(localStorage.getItem("user") || "{}");
+  localStorage.setItem("user", JSON.stringify({ ...saved, id: user.id, name: user.name, email: user.email, role: user.role }));
+}
+
 // Message box above the Save button: type is "error", "info" or "success"
 function showProfileMessage(box, text, type) {
   box.className = text ? `form-message ${type}` : "form-message";
@@ -26,9 +44,33 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("navDashboard").href = dashboard;
   document.getElementById("dashboardLink").href = dashboard;
 
-  // Pre-fill the form with the saved login
-  nameInput.value = user.name || "";
-  emailInput.value = user.email || "";
+  // Show the current information: the saved login at once, then the details stored on the server
+  function fillForm(profile) {
+    nameInput.value = profile.name || "";
+    emailInput.value = profile.email || "";
+  }
+  fillForm(user);
+
+  async function loadProfile() {
+    const fields = [nameInput, emailInput, passwordInput, confirmInput, saveButton];
+    fields.forEach((field) => (field.disabled = true));
+    showProfileMessage(messageBox, "Loading your profile…", "info");
+    try {
+      const response = await PetAuth.apiFetch(PROFILE_URL);
+      const data = await response.json();
+      if (!response.ok || !data.user) throw new Error(data.message || `HTTP ${response.status}`);
+
+      fillForm(data.user);
+      rememberUser(data.user);
+      document.getElementById("accountInfo").textContent = describeAccount(data.user);
+      showProfileMessage(messageBox, "", "");
+    } catch (err) {
+      console.error("Could not load the profile:", err);
+      showProfileMessage(messageBox, "Your current details could not be loaded from the server, so the form shows the ones saved at login.", "error");
+    } finally {
+      fields.forEach((field) => (field.disabled = false));
+    }
+  }
 
   // Show / hide both password fields
   toggleButton.addEventListener("click", () => {
@@ -53,6 +95,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (response.ok && data.success) {
         showProfileMessage(messageBox, data.message || "Profile updated successfully.", "success");
         passwordInput.value = confirmInput.value = "";
+        if (data.user) {
+          fillForm(data.user);
+          rememberUser(data.user);
+        }
       } else {
         showProfileMessage(messageBox, data.message || "The profile could not be updated.", "error");
       }
@@ -63,4 +109,6 @@ document.addEventListener("DOMContentLoaded", () => {
       saveButton.disabled = false;
     }
   });
+
+  loadProfile();
 });
