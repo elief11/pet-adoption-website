@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const adoptionController = require('../controllers/adoptionController');
-const { authenticate, authorize } = require('../middleware/authMiddleware');
+const { authenticate, authorize, requireAdopter } = require('../middleware/authMiddleware');
 
 
 /**
@@ -51,10 +51,14 @@ const { authenticate, authorize } = require('../middleware/authMiddleware');
  *         description: Adoption request submitted successfully
  *       400:
  *         description: All fields are required
+ *       401:
+ *         description: Not logged in (NO_TOKEN, INVALID_TOKEN, TOKEN_EXPIRED)
+ *       403:
+ *         description: FORBIDDEN - only adopters can submit a request
  *       500:
  *         description: Server error
  */
-router.post('/', authenticate, authorize('adopter'), adoptionController.createRequest);
+router.post('/', authenticate, requireAdopter, adoptionController.createRequest);
 
 
 
@@ -74,7 +78,7 @@ router.post('/', authenticate, authorize('adopter'), adoptionController.createRe
  *       401:
  *         description: Unauthorized
  */
-router.get('/my', authenticate, authorize('adopter'), adoptionController.getMyRequests);
+router.get('/my', authenticate, requireAdopter, adoptionController.getMyRequests);
 
 
 
@@ -157,7 +161,7 @@ router.put('/:id', authenticate, authorize('shelter'), adoptionController.update
  *       401:
  *         description: Unauthorized
  */
-router.get('/my/adopted', authenticate, authorize('adopter'), adoptionController.getMyAdoptedPets);
+router.get('/my/adopted', authenticate, requireAdopter, adoptionController.getMyAdoptedPets);
 
 module.exports = router;
 

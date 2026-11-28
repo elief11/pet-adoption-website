@@ -96,7 +96,7 @@ describe('authorize', () => {
         authorize('shelter')({ user: { id: 5, role: 'adopter' } }, res, next);
 
         expect(res.status).toHaveBeenCalledWith(403);
-        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'FORBIDDEN', message: 'Forbidden: Insufficient rights' });
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'FORBIDDEN', message: 'Forbidden: this feature is only for shelters' });
         expect(next).not.toHaveBeenCalled();
     });
 

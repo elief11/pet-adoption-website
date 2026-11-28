@@ -27,14 +27,27 @@ const authenticate = (req, res, next) => {
   }
 };
 
-// Authorize: check if user role is allowed
+// The roles an account can have (users.role) and how messages name them
+const ROLES = ['adopter', 'shelter'];
+const ROLE_LABELS = { adopter: 'adopters', shelter: 'shelters' };
+
+// Authorize: let the request through only when the logged-in user (req.user, set by authenticate)
+// has one of the given roles; otherwise 403 FORBIDDEN, and the route's controller never runs.
+// A role name that does not exist never matches, so a typo cannot open a route to everybody.
 const authorize = (...roles) => {
+  const allowed = roles.filter((role) => ROLES.includes(role));
+  const label = allowed.length ? allowed.map((role) => ROLE_LABELS[role]).join(' and ') : 'nobody';
+
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
-      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Forbidden: Insufficient rights' });
+    if (!req.user || !allowed.includes(req.user.role)) {
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: `Forbidden: this feature is only for ${label}` });
     }
     next();
   };
 };
 
-module.exports = { authenticate, authorize };
+// Adopter authorization: features only adopters may use
+// (submit an adoption request, see their own requests and adopted pets)
+const requireAdopter = authorize('adopter');
+
+module.exports = { authenticate, authorize, requireAdopter, ROLES };
