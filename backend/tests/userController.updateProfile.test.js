@@ -1,0 +1,76 @@
+// Unit tests for the profile update (controllers/userContoller.js → updateProfile).
+// The user model is replaced by a fake, so no MySQL database is needed.
+jest.mock('../models/userModel', () => ({
+    getPublicUserById: jest.fn(),
+    updateProfile: jest.fn()
+}));
+
+const userModel = require('../models/userModel');
+const { updateProfile } = require('../controllers/userContoller');
+
+function mockResponse() {
+    const res = {};
+    res.status = jest.fn().mockReturnValue(res);
+    res.json = jest.fn().mockReturnValue(res);
+    return res;
+}
+
+const savedUser = { id: 15, name: 'QA Adopter', email: 'adopter.qa@example.com', role: 'adopter', createdAt: '2026-11-29T00:00:00.000Z' };
+
+async function run(body, id = '15') {
+    const res = mockResponse();
+    await updateProfile({ params: { id }, body }, res);
+    return res;
+}
+
+describe('updateProfile – name', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        userModel.updateProfile.mockImplementation(async (userId, changes) => ({ ...savedUser, ...changes }));
+    });
+
+    test('saves the new name and answers 200 with the updated profile', async () => {
+        const res = await run({ name: 'QA Adopter Renamed' });
+
+        expect(userModel.updateProfile).toHaveBeenCalledWith('15', { name: 'QA Adopter Renamed' });
+        expect(res.status).toHaveBeenCalledWith(200);
+        expect(res.json).toHaveBeenCalledWith({
+            success: true,
+            message: 'Profile updated successfully',
+            user: { ...savedUser, name: 'QA Adopter Renamed' }
+        });
+    });
+
+    test('trims spaces around the name', async () => {
+        await run({ name: '   Elie Farah  ' });
+        expect(userModel.updateProfile.mock.calls[0][1]).toEqual({ name: 'Elie Farah' });
+    });
+
+    test('the answer never contains a password', async () => {
+        const res = await run({ name: 'Elie' });
+        expect(JSON.stringify(res.json.mock.calls[0][0])).not.toMatch(/password/i);
+    });
+
+    test('nothing to change: 400 NO_CHANGES and nothing is saved', async () => {
+        const res = await run({});
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.json.mock.calls[0][0].code).toBe('NO_CHANGES');
+        expect(userModel.updateProfile).not.toHaveBeenCalled();
+    });
+
+    test('user not found: 404 USER_NOT_FOUND', async () => {
+        userModel.updateProfile.mockResolvedValue(null);
+        const res = await run({ name: 'Elie' }, '999');
+        expect(res.status).toHaveBeenCalledWith(404);
+        expect(res.json.mock.calls[0][0].code).toBe('USER_NOT_FOUND');
+    });
+
+    test('database error: 500 SERVER_ERROR instead of a crash', async () => {
+        userModel.updateProfile.mockRejectedValue(new Error('connection lost'));
+        const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const res = await run({ name: 'Elie' });
+        expect(res.status).toHaveBeenCalledWith(500);
+        expect(res.json.mock.calls[0][0].code).toBe('SERVER_ERROR');
+        spy.mockRestore();
+    });
+});

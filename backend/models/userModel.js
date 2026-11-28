@@ -75,35 +75,38 @@ const getUserById = async (user_id) => {
 //   await db.query("DELETE FROM users WHERE user_id = ?", [userId]);
 // }
 
-// Update user
-async function updateUser(userId, data) {
-  const fields = [];
-  const values = [];
-
-  if (data.name) {
-    fields.push("name = ?");
-    values.push(data.name);
-  }
-  if (data.email) {
-    fields.push("email = ?");
-    values.push(data.email);
-  }
-  if (data.password) {
-    fields.push("password = ?");
-    values.push(data.password);
-  }
-
-  if (fields.length === 0) {
-    throw new Error("No fields to update");
-  }
-
-  values.push(userId);
-
-  const sql = `UPDATE users SET ${fields.join(", ")} WHERE user_id = ?`;
-  await db.query(sql, values);
+// The user as the browser may see it (never the password hash)
+function toPublicUser(row) {
+    return { id: row.user_id, name: row.name, email: row.email, role: row.role, createdAt: row.created_at };
 }
 
+// Profile of one user, without the password, or null when the user does not exist
+async function getPublicUserById(userId) {
+    const [rows] = await db.query(`SELECT ${PUBLIC_COLUMNS} FROM users WHERE user_id = ?`, [userId]);
+    return rows[0] ? toPublicUser(rows[0]) : null;
+}
 
+// Save profile changes for one user and return the updated profile (without the password),
+// or null when no user has this id. Only the fields present in `changes` are written:
+//   name  → users.name
+async function updateProfile(userId, changes = {}) {
+    const fields = [];
+    const values = [];
+
+    if (changes.name !== undefined) {
+        fields.push('name = ?');
+        values.push(changes.name);
+    }
+
+    if (fields.length === 0) {
+        throw new Error('updateProfile needs at least one field to change');
+    }
+
+    values.push(userId);
+    const [result] = await db.query(`UPDATE users SET ${fields.join(', ')} WHERE user_id = ?`, values);
+    if (result.affectedRows === 0) return null;
+    return getPublicUserById(userId);
+}
 
 module.exports = {
     createUser,
@@ -112,8 +115,9 @@ module.exports = {
     updatePasswordHash,
    // getAllUsers,
    // deleteUser,
-    updateUser,
-    getUserById
+    getUserById,
+    getPublicUserById,
+    updateProfile
 };
 
 

@@ -62,6 +62,6 @@ const { authenticate, authorize } = require('../middleware/authMiddleware');
  *       500:
  *         description: Server error
  */
-router.put('/:id', userController.updateUser);
+router.put('/:id', userController.updateProfile);
 
 module.exports = router;

@@ -1,47 +1,35 @@
-// const { getAllUsers: getAllUsersModel, deleteUser: deleteUserModel, updateUser: updateUserModel } = require('../models/userModel');
-// async function getAllUsers(req, res) {
-//     try {
-//         console.log("Fetching all users...");
-//         const users = await getAllUsersModel();
-//         console.log("Users fetched:", users);
-//         res.status(200).json({ users });
-//     } catch (err) {
-//         console.error("Error fetching users in controller:", err);
-//         res.status(500).json({ message: 'Server error while fetching users' });
-//     }
-// }
+// Profile of the logged-in user: read it and save changes.
+// (Old admin functions getAllUsers / deleteUser were removed: their routes were never enabled.)
 
+const userModel = require('../models/userModel');
 
-// async function deleteUser(req, res) {
-//   try {
-//     await deleteUserModel(req.params.id);
-//     res.status(200).json({ message: 'User deleted successfully' });
-//   } catch (err) {
-//     console.error("Error deleting user:", err);
-//     res.status(500).json({ message: 'Server error while deleting user' });
-//   }
-// }
+// Save profile changes
+// PUT /api/users/:id   body: { name }
+// Answers { success, message, user } with the updated profile (never the password).
+async function updateProfile(req, res) {
+  const userId = req.params.id;
+  const { name } = req.body || {};
 
-
-const { hashPassword } = require('../utils/password');
-
-async function updateUser(req, res) {
   try {
-    const { name, email, password } = req.body;
-    const updatedData = { name, email };
-
-    if (password) {
-      updatedData.password = await hashPassword(password);   // store the bcrypt hash, never the plain password
+    const changes = {};
+    if (typeof name === 'string' && name.trim()) {
+      changes.name = name.trim();
     }
 
-    await updateUserModel(req.params.id, updatedData);
-    res.status(200).json({ success: true, message: 'User updated successfully' });
+    if (Object.keys(changes).length === 0) {
+      return res.status(400).json({ success: false, code: 'NO_CHANGES', message: 'Nothing to update' });
+    }
+
+    const user = await userModel.updateProfile(userId, changes);
+    if (!user) {
+      return res.status(404).json({ success: false, code: 'USER_NOT_FOUND', message: 'User not found' });
+    }
+
+    return res.status(200).json({ success: true, message: 'Profile updated successfully', user });
   } catch (err) {
-    console.error("Error updating user:", err);
-    res.status(500).json({ success: false, message: 'Server error while updating user' });
+    console.error('Error updating profile:', err);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Server error while updating the profile' });
   }
 }
 
-
-module.exports = {  updateUser };
-
+module.exports = { updateProfile };
