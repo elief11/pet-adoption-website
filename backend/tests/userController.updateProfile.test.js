@@ -2,6 +2,7 @@
 // The user model is replaced by a fake, so no MySQL database is needed.
 jest.mock('../models/userModel', () => ({
     getPublicUserById: jest.fn(),
+    isEmailTakenByOther: jest.fn(),
     updateProfile: jest.fn()
 }));
 
@@ -79,6 +80,7 @@ describe('updateProfile – name', () => {
 describe('updateProfile – email', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        userModel.isEmailTakenByOther.mockResolvedValue(false);
         userModel.updateProfile.mockImplementation(async (userId, changes) => ({ ...savedUser, ...changes }));
     });
 
@@ -115,5 +117,40 @@ describe('updateProfile – password', () => {
     test('an empty password means "keep the current one"', async () => {
         await run({ name: 'Elie', password: '' });
         expect(userModel.updateProfile.mock.calls[0][1]).toEqual({ name: 'Elie' });
+    });
+});
+
+describe('updateProfile – email uniqueness', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        userModel.isEmailTakenByOther.mockResolvedValue(false);
+        userModel.updateProfile.mockImplementation(async (userId, changes) => ({ ...savedUser, ...changes }));
+    });
+
+    test('checks the new email against the OTHER accounts, then saves it', async () => {
+        const res = await run({ email: 'free@example.com' });
+        expect(userModel.isEmailTakenByOther).toHaveBeenCalledWith('free@example.com', '15');
+        expect(res.status).toHaveBeenCalledWith(200);
+    });
+
+    test('email of another account: 409 EMAIL_TAKEN and nothing is saved', async () => {
+        userModel.isEmailTakenByOther.mockResolvedValue(true);
+        const res = await run({ name: 'Elie', email: 'shelter.qa@example.com' });
+
+        expect(res.status).toHaveBeenCalledWith(409);
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'EMAIL_TAKEN', message: 'This email is already used by another account' });
+        expect(userModel.updateProfile).not.toHaveBeenCalled();
+    });
+
+    test('duplicate caught by the database (two requests at once): 409 EMAIL_TAKEN', async () => {
+        userModel.updateProfile.mockRejectedValue(Object.assign(new Error('Duplicate entry'), { code: 'ER_DUP_ENTRY' }));
+        const res = await run({ email: 'raced@example.com' });
+        expect(res.status).toHaveBeenCalledWith(409);
+        expect(res.json.mock.calls[0][0].code).toBe('EMAIL_TAKEN');
+    });
+
+    test('no email in the request: the uniqueness check is skipped', async () => {
+        await run({ name: 'Elie' });
+        expect(userModel.isEmailTakenByOther).not.toHaveBeenCalled();
     });
 });

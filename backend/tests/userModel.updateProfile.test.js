@@ -77,3 +77,18 @@ describe('userModel.updateProfile', () => {
         expect(db.query.mock.calls[0][0]).toBe('UPDATE users SET name = ? WHERE user_id = ?');
     });
 });
+
+describe('userModel.isEmailTakenByOther', () => {
+    beforeEach(() => jest.clearAllMocks());
+
+    test('looks for the email among the other accounts only', async () => {
+        db.query.mockResolvedValue([[{ 1: 1 }]]);
+        expect(await userModel.isEmailTakenByOther('shelter.qa@example.com', 15)).toBe(true);
+        expect(db.query.mock.calls[0]).toEqual(['SELECT 1 FROM users WHERE email = ? AND user_id <> ? LIMIT 1', ['shelter.qa@example.com', 15]]);
+    });
+
+    test('free email (or only the user\'s own): false', async () => {
+        db.query.mockResolvedValue([[]]);
+        expect(await userModel.isEmailTakenByOther('adopter.qa@example.com', 15)).toBe(false);
+    });
+});

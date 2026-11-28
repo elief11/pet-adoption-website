@@ -57,6 +57,15 @@ async function isEmailTaken(email) {
     return rows.length > 0;
 }
 
+// Email uniqueness for a profile change: true when ANOTHER account (not userId) already uses
+// this email. The user's own current email does not count, and upper/lower case is ignored
+// (case-insensitive collation, like isEmailTaken).
+async function isEmailTakenByOther(email, userId) {
+    const sql = 'SELECT 1 FROM users WHERE email = ? AND user_id <> ? LIMIT 1';
+    const [rows] = await db.query(sql, [email, userId]);
+    return rows.length > 0;
+}
+
 const getUserById = async (user_id) => {
   const [rows] = await db.query('SELECT * FROM users WHERE user_id = ?', [user_id]);
   return rows[0];
@@ -122,6 +131,7 @@ module.exports = {
     createUser,
     getUserByEmail,
     isEmailTaken,
+    isEmailTakenByOther,
     updatePasswordHash,
    // getAllUsers,
    // deleteUser,
