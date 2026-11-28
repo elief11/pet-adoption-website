@@ -1,13 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
   const requestsContainer = document.getElementById("allRequestsContainer");
-  const user = JSON.parse(localStorage.getItem("user"));
-  const token = localStorage.getItem("token");
-
-  if (!user || user.role !== "shelter") {
-    alert("Access denied.");
-    window.location.href = "login.html?redirect=requests.html";   // come back here after login
-    return;
-  }
+  // js/auth.js (in the <head>) already checked who is logged in and sent everyone else away
+  if (!window.PetAuth || !PetAuth.allowed) return;
+  const token = PetAuth.token;
+  const user = PetAuth.user;
 
   // Fetch all adoption requests (for shelter)
   async function fetchAdoptionRequests() {

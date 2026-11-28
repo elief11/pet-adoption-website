@@ -1,13 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
   const petsContainer = document.getElementById("shelterPetsContainer");
-  const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("user")); // logged-in shelter
-
-  if (!user || user.role !== "shelter") {
-    alert("You must be logged in as a shelter to view this page.");
-    window.location.href = "login.html?redirect=shelter-pets.html";   // come back here after login
-    return;
-  }
+  // js/auth.js (in the <head>) already checked who is logged in and sent everyone else away
+  if (!window.PetAuth || !PetAuth.allowed) return;
+  const token = PetAuth.token;
+  const user = PetAuth.user;
 
   // Fetch pets for this shelter
   const fetchShelterPets = async () => {

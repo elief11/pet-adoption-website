@@ -1,13 +1,10 @@
 document.addEventListener("DOMContentLoaded", () => {
   const profileForm = document.getElementById("profileForm");
   const statusMessage = document.getElementById("statusMessage");
-  const user = JSON.parse(localStorage.getItem("user"));
-  const token = localStorage.getItem("token");
-
-  if (!user) {
-    window.location.href = "login.html?redirect=profile.html";   // come back here after login
-    return;
-  }
+  // js/auth.js (in the <head>) already checked who is logged in and sent everyone else away
+  if (!window.PetAuth || !PetAuth.allowed) return;
+  const token = PetAuth.token;
+  const user = PetAuth.user;
 
   // Pre-fill the form
   document.getElementById("name").value = user.name || "";

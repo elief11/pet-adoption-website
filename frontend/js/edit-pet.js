@@ -1,13 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("editPetForm");
-  const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("user"));
-
-  if (!user || user.role !== "shelter") {
-    alert("You must be logged in as a shelter to edit a pet.");
-    window.location.href = "login.html?redirect=edit-pet.html";   // come back here after login
-    return;
-  }
+  // js/auth.js (in the <head>) already checked who is logged in and sent everyone else away
+  if (!window.PetAuth || !PetAuth.allowed) return;
+  const token = PetAuth.token;
+  const user = PetAuth.user;
 
   // Get pet ID from localStorage instead of URL
   const petId = localStorage.getItem("selectedPetId");

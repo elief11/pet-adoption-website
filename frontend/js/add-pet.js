@@ -1,14 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("addPetForm");
-  const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("user"));
-
-  // Only shelters can add pets
-  if (!token || !user || user.role !== "shelter") {
-    alert("You must be logged in as a shelter to add a pet.");
-    window.location.href = "login.html?redirect=add-pet.html";   // come back here after login
-    return;
-  }
+  // js/auth.js (in the <head>) already checked who is logged in and sent everyone else away
+  if (!window.PetAuth || !PetAuth.allowed) return;
+  const token = PetAuth.token;
+  const user = PetAuth.user;
 
   // Logout: clear the saved session (the link alone did not log the user out)
   const logoutLink = document.querySelector(".btn-logout");

@@ -1,14 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
   const petsContainer = document.getElementById("myPetsContainer");
-  const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("user"));
-
-  // Only adopters have adopted pets
-  if (!token || !user || user.role !== "adopter") {
-    alert("You must be logged in as an adopter to view your pets.");
-    window.location.href = "login.html?redirect=my-pets.html";   // come back here after login
-    return;
-  }
+  // js/auth.js (in the <head>) already checked who is logged in and sent everyone else away
+  if (!window.PetAuth || !PetAuth.allowed) return;
+  const token = PetAuth.token;
+  const user = PetAuth.user;
 
   if (!petsContainer) {
     console.error("Error: #myPetsContainer element not found in the DOM.");
