@@ -5,6 +5,8 @@ const userModel = require('../models/userModel');
 const { hashPassword } = require('../utils/password');
 
 // Save profile changes
+// The body was checked and cleaned by middleware/validateProfileUpdate.js (see routes/userRoutes.js),
+// so name/email/password here are valid and only the fields to change are present.
 // PUT /api/users/:id   body: { name, email, password } (each one optional; password = the new password)
 // Answers { success, message, user } with the updated profile (never the password).
 async function updateProfile(req, res) {

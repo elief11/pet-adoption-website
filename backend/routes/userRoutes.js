@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const userController = require('../controllers/userContoller');
 const { authenticate, authorize } = require('../middleware/authMiddleware');
+const { validateProfileUpdate } = require('../middleware/validateProfileUpdate');
 
 // router.get('/', userController.getAllUsers);
 // router.delete('/:id', userController.deleteUser);
@@ -54,7 +55,7 @@ const { authenticate, authorize } = require('../middleware/authMiddleware');
  *                   type: string
  *                   example: "Profile updated successfully!"
  *       400:
- *         description: Invalid input or missing fields
+ *         description: VALIDATION_ERROR - invalid name, email or password (message says which), or nothing to update
  *       401:
  *         description: Unauthorized
  *       404:
@@ -62,6 +63,6 @@ const { authenticate, authorize } = require('../middleware/authMiddleware');
  *       500:
  *         description: Server error
  */
-router.put('/:id', userController.updateProfile);
+router.put('/:id', validateProfileUpdate, userController.updateProfile);
 
 module.exports = router;
