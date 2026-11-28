@@ -4,16 +4,19 @@
 const userModel = require('../models/userModel');
 
 // Save profile changes
-// PUT /api/users/:id   body: { name }
+// PUT /api/users/:id   body: { name, email } (each one optional)
 // Answers { success, message, user } with the updated profile (never the password).
 async function updateProfile(req, res) {
   const userId = req.params.id;
-  const { name } = req.body || {};
+  const { name, email } = req.body || {};
 
   try {
     const changes = {};
     if (typeof name === 'string' && name.trim()) {
       changes.name = name.trim();
+    }
+    if (typeof email === 'string' && email.trim()) {
+      changes.email = email.trim().toLowerCase();   // stored like at registration
     }
 
     if (Object.keys(changes).length === 0) {

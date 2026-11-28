@@ -74,3 +74,23 @@ describe('updateProfile – name', () => {
         spy.mockRestore();
     });
 });
+
+describe('updateProfile – email', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        userModel.updateProfile.mockImplementation(async (userId, changes) => ({ ...savedUser, ...changes }));
+    });
+
+    test('saves the new email, trimmed and lower-cased like at registration', async () => {
+        const res = await run({ email: '  New.Address@Example.COM ' });
+        expect(userModel.updateProfile).toHaveBeenCalledWith('15', { email: 'new.address@example.com' });
+        expect(res.status).toHaveBeenCalledWith(200);
+        expect(res.json.mock.calls[0][0].user.email).toBe('new.address@example.com');
+    });
+
+    test('name and email together are saved in one update', async () => {
+        await run({ name: 'Elie', email: 'elie@example.com' });
+        expect(userModel.updateProfile).toHaveBeenCalledTimes(1);
+        expect(userModel.updateProfile.mock.calls[0][1]).toEqual({ name: 'Elie', email: 'elie@example.com' });
+    });
+});

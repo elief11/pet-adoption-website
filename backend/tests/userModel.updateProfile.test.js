@@ -46,6 +46,16 @@ describe('userModel.updateProfile', () => {
         expect(user).not.toHaveProperty('password');
     });
 
+    test('updates the email', async () => {
+        await userModel.updateProfile(15, { email: 'new@example.com' });
+        expect(db.query.mock.calls[0]).toEqual(['UPDATE users SET email = ? WHERE user_id = ?', ['new@example.com', 15]]);
+    });
+
+    test('name and email in one UPDATE', async () => {
+        await userModel.updateProfile(15, { name: 'New Name', email: 'new@example.com' });
+        expect(db.query.mock.calls[0]).toEqual(['UPDATE users SET name = ?, email = ? WHERE user_id = ?', ['New Name', 'new@example.com', 15]]);
+    });
+
     test('unknown user: null', async () => {
         db.query.mockResolvedValueOnce([{ affectedRows: 0 }]);
         expect(await userModel.updateProfile(999, { name: 'X' })).toBeNull();

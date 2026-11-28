@@ -89,6 +89,7 @@ async function getPublicUserById(userId) {
 // Save profile changes for one user and return the updated profile (without the password),
 // or null when no user has this id. Only the fields present in `changes` are written:
 //   name  → users.name
+//   email → users.email (already trimmed and lower-cased by the caller)
 async function updateProfile(userId, changes = {}) {
     const fields = [];
     const values = [];
@@ -96,6 +97,10 @@ async function updateProfile(userId, changes = {}) {
     if (changes.name !== undefined) {
         fields.push('name = ?');
         values.push(changes.name);
+    }
+    if (changes.email !== undefined) {
+        fields.push('email = ?');
+        values.push(changes.email);
     }
 
     if (fields.length === 0) {
