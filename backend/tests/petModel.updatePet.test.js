@@ -47,3 +47,24 @@ describe('petModel.updatePet - saving the changes (task 295)', () => {
         expect(pool.query).not.toHaveBeenCalled();
     });
 });
+
+describe('availability status (task 297)', () => {
+    test('a shelter can change only the status: just that column is written', async () => {
+        await petModel.updatePet(25, { status: 'adopted' }, 14);
+        const { sql, params } = lastCall();
+        expect(sql).toBe('UPDATE pets SET status = ? WHERE pet_id = ? AND user_id = ?');
+        expect(params).toEqual(['adopted', 25, 14]);
+    });
+
+    test('updatePetStatus (adoption approved) saves the status in lower case', async () => {
+        await petModel.updatePetStatus(25, 'Adopted');
+        expect(lastCall()).toEqual({ sql: 'UPDATE pets SET status = ? WHERE pet_id = ?', params: ['adopted', 25] });
+        await petModel.updatePetStatus(25, ' reserved ');
+        expect(lastCall().params).toEqual(['reserved', 25]);
+    });
+
+    test('updatePetStatus refuses a status that does not exist', async () => {
+        await expect(petModel.updatePetStatus(25, 'sold')).rejects.toThrow(/Unknown pet status/);
+        expect(pool.query).not.toHaveBeenCalled();
+    });
+});

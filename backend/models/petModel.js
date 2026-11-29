@@ -209,10 +209,17 @@ const deletePet = async (id) => {
 };
 
 
+// Change only the availability status of a pet (used when an adoption request is approved:
+// updatePetStatus(petId, 'Adopted')). The status is saved in lower case, like the ENUM values;
+// an unknown status is refused with an error instead of being written.
 const updatePetStatus = async (pet_id, status) => {
+  const value = toText(status);
+  if (!PET_STATUSES.includes(value)) {
+    throw new Error(`Unknown pet status "${status}" (use ${PET_STATUSES.join(', ')})`);
+  }
   const [result] = await pool.query(
     'UPDATE pets SET status = ? WHERE pet_id = ?',
-    [status, pet_id]
+    [value, pet_id]
   );
   return result.affectedRows;
 };
