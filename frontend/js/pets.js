@@ -31,11 +31,32 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       allPets = pets; // save pets for filtering
+      fillSpeciesFilter(allPets);
       displayPets(allPets); // initial render
     } catch (err) {
       console.error("Error fetching pets:", err);
       petsContainer.innerHTML = "<p>Failed to load pets. Please try again later.</p>";
     }
+  };
+
+  // Species filter: one choice per species found in the pets (not only Dog and Cat), so a new
+  // species such as "Rabbit" can be filtered too. "dog" and "Dog" are the same species.
+  const fillSpeciesFilter = (pets) => {
+    if (!speciesFilter) return;
+    const chosen = speciesFilter.value.toLowerCase();
+    const names = new Map();
+    pets.forEach((pet) => {
+      const species = String(pet.species || "").trim();
+      if (species && !names.has(species.toLowerCase())) {
+        names.set(species.toLowerCase(), species.charAt(0).toUpperCase() + species.slice(1).toLowerCase());
+      }
+    });
+    speciesFilter.innerHTML = "";
+    speciesFilter.appendChild(new Option("All Species", ""));
+    [...names.entries()]
+      .sort((a, b) => a[1].localeCompare(b[1]))
+      .forEach(([value, label]) => speciesFilter.appendChild(new Option(label, value)));
+    speciesFilter.value = names.has(chosen) ? chosen : "";
   };
 
   // Render pets (reusable for filtering)
@@ -87,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const filteredPets = allPets.filter((pet) => {
   const name = (pet.name || "").toLowerCase();
   const breed = (pet.breed || "").toLowerCase();
-  const species = (pet.species || "").toLowerCase();
+  const species = (pet.species || "").trim().toLowerCase();
   const gender = (pet.gender || "").toLowerCase();
 
   const matchesName = name.includes(searchText);

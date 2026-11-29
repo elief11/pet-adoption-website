@@ -108,3 +108,12 @@ describe('search by name (task 270)', () => {
         expect(lastCall().sql).not.toMatch(/LIKE/);
     });
 });
+
+describe('filter by species (task 271)', () => {
+    test('?species=Cat compares without letter case, so "cat" and "Cat" pets are both found', async () => {
+        await petModel.getAllPets({ species: ' Cat ' });
+        const { sql, params } = lastCall();
+        expect(sql).toMatch(/LOWER\(p\.species\) = \?/);
+        expect(params).toEqual(['cat']);
+    });
+});
