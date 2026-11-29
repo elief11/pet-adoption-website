@@ -156,3 +156,23 @@ describe('sort by name (task 274)', () => {
         expect(sql).not.toMatch(/DROP/);
     });
 });
+
+describe('sort by age (task 275)', () => {
+    test('?sort=age: youngest first, ?order=desc oldest first; pets without an age last', async () => {
+        await petModel.getAllPets({ sort: 'age' });
+        expect(lastCall().sql).toMatch(/ORDER BY p\.age IS NULL, p\.age ASC, p\.pet_id/);
+        await petModel.getAllPets({ sort: 'age', order: 'desc' });
+        expect(lastCall().sql).toMatch(/ORDER BY p\.age IS NULL, p\.age DESC, p\.pet_id/);
+    });
+
+    test('minAge and maxAge are whole years from 0 to 30; other values are ignored', async () => {
+        await petModel.getAllPets({ minAge: '1', maxAge: '3' });
+        let { sql, params } = lastCall();
+        expect(sql).toMatch(/p\.age >= \? AND p\.age <= \?/);
+        expect(params).toEqual([1, 3]);
+
+        await petModel.getAllPets({ minAge: '-1', maxAge: 'old' });
+        ({ sql } = lastCall());
+        expect(sql).not.toMatch(/p\.age [<>]=/);
+    });
+});

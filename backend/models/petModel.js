@@ -5,6 +5,8 @@ const PET_STATUSES = ['available', 'reserved', 'adopted'];
 // The genders a pet can have (the `gender` ENUM of the pets table)
 const PET_GENDERS = ['male', 'female'];
 const MAX_PAGE_SIZE = 100;
+// Oldest age (in years) a pet can be given
+const MAX_PET_AGE = 30;
 
 // What the API returns for each pet: its details, its image reference and the shelter it belongs to.
 // photo_url is the full address of the photo (http://localhost:5000/uploads/...), or null when
@@ -37,6 +39,7 @@ function containsPattern(text) {
 //   breed    part of the breed, any letter case         e.g. ?breed=short finds "British Shorthair"
 //   species  the exact species, any letter case          e.g. ?species=cat (also finds "Cat")
 //   gender   male | female (any letter case)
+//   minAge, maxAge   whole years 0-30                    e.g. ?maxAge=2 for young pets
 //   status   available | reserved | adopted   e.g. ?status=available for adoptable pets only
 //   sort     name | age | species, order asc (default) | desc   e.g. ?sort=name&order=desc
 //   limit    1-100 pets per page, offset = how many to skip (only with limit)
@@ -75,9 +78,16 @@ const getAllPets = async (filters = {}) => {
     params.push(status);
   }
 
-  if (filters.maxAge) {
+  const minAge = toInt(filters.minAge, 0, MAX_PET_AGE);
+  if (minAge !== null) {
+    sql += " AND p.age >= ?";
+    params.push(minAge);
+  }
+
+  const maxAge = toInt(filters.maxAge, 0, MAX_PET_AGE);
+  if (maxAge !== null) {
     sql += " AND p.age <= ?";
-    params.push(filters.maxAge);
+    params.push(maxAge);
   }
 
   // Sorting: ?sort=name | age | species with ?order=asc (default) | desc.
@@ -87,7 +97,7 @@ const getAllPets = async (filters = {}) => {
   if (sort === 'name' || sort === 'species') {
     sql += ` ORDER BY p.${sort} ${order}, p.pet_id`;   // letter case is ignored (ci collation)
   } else if (sort === 'age') {
-    sql += " ORDER BY p.age, p.pet_id";
+    sql += ` ORDER BY p.age IS NULL, p.age ${order}, p.pet_id`;   // pets without an age come last
   } else {
     sql += " ORDER BY p.pet_id";
   }
@@ -213,6 +223,7 @@ const updatePetStatus = async (pet_id, status) => {
 module.exports = {
   PET_STATUSES,
   PET_GENDERS,
+  MAX_PET_AGE,
   getAllPets,
   getPetById,
   getPetsByUser,

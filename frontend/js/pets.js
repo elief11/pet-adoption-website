@@ -131,8 +131,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const byName = String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
         return (order === "asc" ? byName : -byName) || (a.pet_id - b.pet_id);
       } else if (key === "age") {
-        return order === "asc" ? a.age - b.age : b.age - a.age;
+        // Youngest or oldest first; pets without an age always come last
+        const ageA = a.age === null || a.age === undefined || a.age === "" ? null : Number(a.age);
+        const ageB = b.age === null || b.age === undefined || b.age === "" ? null : Number(b.age);
+        if (ageA === null || ageB === null) return (ageA === null) - (ageB === null) || (a.pet_id - b.pet_id);
+        return (order === "asc" ? ageA - ageB : ageB - ageA) || (a.pet_id - b.pet_id);
       }
+      return 0;
     });
   }
 
