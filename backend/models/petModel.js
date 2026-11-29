@@ -198,14 +198,12 @@ const updatePet = async (id, changes, shelterUserId) => {
 
 
 
-// Delete pet
-const deletePet = async (id) => {
-  try {
-    const [result] = await pool.query('DELETE FROM pets WHERE pet_id=?', [id]);
-    return result.affectedRows;
-  } catch (err) {
-    throw err;
-  }
+// Delete a pet of a shelter and return the number of rows deleted (0 = not that shelter's pet).
+// The owner is part of the WHERE clause, so even a direct call can only delete the shelter's own
+// pet. Its adoption requests are deleted with it (ON DELETE CASCADE in the database).
+const deletePet = async (id, shelterUserId) => {
+  const [result] = await pool.query('DELETE FROM pets WHERE pet_id = ? AND user_id = ?', [id, shelterUserId]);
+  return result.affectedRows;
 };
 
 

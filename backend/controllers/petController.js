@@ -158,10 +158,13 @@ const deletePet = async (req, res) => {
       return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'You can only delete pets that belong to your shelter' });
     }
 
-    const affectedRows = await petModel.deletePet(id);
+    const affectedRows = await petModel.deletePet(id, req.user.id);
     if (affectedRows === 0) {
       return res.status(404).json({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });
     }
+
+    // The pet is gone: delete its photo file from backend/uploads too
+    deletePhotoFile(existing.photo_url);
     res.status(200).json({ success: true, message: 'Pet deleted', petId: Number(id) });
   } catch (err) {
     console.error(err);

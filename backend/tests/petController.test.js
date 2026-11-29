@@ -160,6 +160,19 @@ describe('deletePet - the deletion API (task 304)', () => {
     });
 });
 
+describe('deletePet - deleting the record (task 307)', () => {
+    test('the model deletes only the owner\'s pet and the photo file is deleted too', async () => {
+        const fs = require('fs');
+        const unlink = jest.spyOn(fs, 'unlink').mockImplementation((p, cb) => cb && cb());
+        petModel.getPetById.mockResolvedValue(savedPet);
+        petModel.deletePet.mockResolvedValue(1);
+        await petController.deletePet(request({ params: { id: 40 } }), mockResponse());
+        expect(petModel.deletePet).toHaveBeenCalledWith(40, 14);
+        expect(unlink).toHaveBeenCalledWith(expect.stringMatching(/uploads[\\/]1\.png$/), expect.any(Function));
+        unlink.mockRestore();
+    });
+});
+
 describe('deletePet - the pet must exist (task 305)', () => {
     test('a pet that does not exist (or was already deleted): 404, nothing deleted', async () => {
         petModel.getPetById.mockResolvedValue(undefined);

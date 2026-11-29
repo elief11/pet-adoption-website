@@ -68,3 +68,11 @@ describe('availability status (task 297)', () => {
         expect(pool.query).not.toHaveBeenCalled();
     });
 });
+
+describe('petModel.deletePet (task 307)', () => {
+    test('deletes only the pet of that shelter', async () => {
+        const rows = await petModel.deletePet(31, 14);
+        expect(rows).toBe(1);
+        expect(lastCall()).toEqual({ sql: 'DELETE FROM pets WHERE pet_id = ? AND user_id = ?', params: [31, 14] });
+    });
+});
