@@ -9,7 +9,21 @@
     MAX_AGE: 30,
     GENDERS: ["male", "female"],
     STATUSES: ["available", "reserved", "adopted"],
-    FORBIDDEN_CHARS: /[<>]/
+    FORBIDDEN_CHARS: /[<>]/,
+    // Photo: same as backend/middleware/uploadPetPhoto.js
+    PHOTO_TYPES: {
+      "image/jpeg": [".jpg", ".jpeg"],
+      "image/png": [".png"],
+      "image/gif": [".gif"],
+      "image/webp": [".webp"]
+    },
+    MAX_PHOTO_BYTES: 5 * 1024 * 1024
+  };
+
+  const PHOTO_MESSAGES = {
+    TYPE: "Please choose an image file (JPG, PNG, GIF or WEBP).",
+    SIZE: "The photo must be at most 5 MB.",
+    MISSING: "Please choose a photo of the pet."
   };
 
   const FIELDS = ["name", "species", "breed", "age", "gender", "status", "photo"];
@@ -50,5 +64,45 @@
     FIELDS.forEach((field) => setFieldError(form, field, ""));
   }
 
-  window.PetForm = { RULES, FIELDS, readValues, showMessage, setFieldError, clearFieldErrors };
+  // "" when the file can be used as the pet photo, otherwise the message to show
+  function checkPhoto(file) {
+    if (!file) return "";
+    const extensions = RULES.PHOTO_TYPES[file.type];
+    const name = String(file.name || "").toLowerCase();
+    if (!extensions || !extensions.some((ext) => name.endsWith(ext))) return PHOTO_MESSAGES.TYPE;
+    if (file.size > RULES.MAX_PHOTO_BYTES) return PHOTO_MESSAGES.SIZE;
+    return "";
+  }
+
+  // Photo field: shows a preview of the chosen image at once, or the message under the field
+  // (and no preview) when the file cannot be used. onChange(file, message) is called each time.
+  function setupPhotoInput(form, preview, onChange) {
+    const input = form.elements.photo;
+    let previewUrl = null;
+    const original = preview ? preview.getAttribute("src") : null;
+
+    input.addEventListener("change", () => {
+      const file = input.files[0] || null;
+      const message = checkPhoto(file);
+      setFieldError(form, "photo", message);
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+      if (preview) {
+        if (file && !message) {
+          previewUrl = URL.createObjectURL(file);
+          preview.src = previewUrl;
+          preview.hidden = false;
+        } else if (preview.dataset.current) {
+          preview.src = preview.dataset.current;   // the photo the pet already has (edit page)
+          preview.hidden = false;
+        } else {
+          if (original) preview.src = original;
+          preview.hidden = true;
+        }
+      }
+      if (onChange) onChange(file, message);
+    });
+  }
+
+  window.PetForm = { RULES, FIELDS, PHOTO_MESSAGES, readValues, showMessage, setFieldError, clearFieldErrors, checkPhoto, setupPhotoInput };
 })();

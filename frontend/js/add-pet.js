@@ -17,11 +17,21 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Photo: preview of the chosen image, or a message at once if it is not a JPG/PNG/GIF/WEBP
+  // image of at most 5 MB (js/pet-form.js)
+  PetForm.setupPhotoInput(form, document.getElementById("photoPreview"));
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     // The form's fields (js/pet-form.js): name, species, breed, age, gender, status, photo
     const values = PetForm.readValues(form);
+    const photoProblem = values.photo ? PetForm.checkPhoto(values.photo) : PetForm.PHOTO_MESSAGES.MISSING;
+    if (photoProblem) {
+      PetForm.setFieldError(form, "photo", photoProblem);
+      form.photo.focus();
+      return;
+    }
     const formData = new FormData();
     ["name", "species", "breed", "age", "gender", "status"].forEach((field) => formData.append(field, values[field]));
     if (values.photo) {
