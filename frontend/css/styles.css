@@ -1199,3 +1199,42 @@ footer {
   color: #555;
   cursor: not-allowed;
 }
+
+/* Add Pet / Edit Pet forms (js/pet-form.js) */
+.pet-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+.pet-form label {
+  font-weight: 600;
+  margin-top: 8px;
+}
+.pet-form select,
+.pet-form input[type="file"] {
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font-size: 1rem;
+  background: #fff;
+}
+.pet-form select[aria-invalid="true"],
+.pet-form input[type="file"][aria-invalid="true"] {
+  border-color: #c0392b;
+}
+.pet-form .btn-primary {
+  margin-top: 14px;
+}
+.field-hint {
+  color: #667;
+  font-size: 0.85rem;
+}
+.photo-preview {
+  max-width: 220px;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+  margin-top: 6px;
+}

@@ -20,17 +20,12 @@ document.addEventListener("DOMContentLoaded", () => {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
+    // The form's fields (js/pet-form.js): name, species, breed, age, gender, status, photo
+    const values = PetForm.readValues(form);
     const formData = new FormData();
-    formData.append("name", form.name.value.trim());
-    formData.append("species", form.species.value.trim());
-    formData.append("breed", form.breed.value.trim());
-    formData.append("age", form.age.value);
-    formData.append("gender", form.gender.value);
-    formData.append("status", form.status.value);
-
-    const photoFile = form.photo.files[0];
-    if (photoFile) {
-      formData.append("photo", photoFile);
+    ["name", "species", "breed", "age", "gender", "status"].forEach((field) => formData.append(field, values[field]));
+    if (values.photo) {
+      formData.append("photo", values.photo);
     }
 
     try {
