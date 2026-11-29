@@ -91,3 +91,36 @@ describe('updatePet - only the owner shelter (task 292)', () => {
         expect(petModel.updatePet).not.toHaveBeenCalled();
     });
 });
+
+describe('updatePet - the photo (task 296)', () => {
+    const fs = require('fs');
+    let unlink;
+    beforeEach(() => { unlink = jest.spyOn(fs, 'unlink').mockImplementation((p, cb) => cb && cb()); });
+    afterEach(() => unlink.mockRestore());
+
+    test('without a new photo the photo is not touched', async () => {
+        petModel.getPetById.mockResolvedValue(savedPet);
+        petModel.updatePet.mockResolvedValue(1);
+        await petController.updatePet(request({ params: { id: 40 }, body: { name: 'Rex II' } }), mockResponse());
+        expect(petModel.updatePet.mock.calls[0][1]).not.toHaveProperty('photo_url');
+        expect(unlink).not.toHaveBeenCalled();
+    });
+
+    test('a new photo is saved and the old file is deleted from uploads/', async () => {
+        petModel.getPetById.mockResolvedValue(savedPet);   // photo .../uploads/1.png
+        petModel.updatePet.mockResolvedValue(1);
+        await petController.updatePet(request({ params: { id: 40 }, body: {}, file: { filename: '2.png', path: '/up/2.png' } }), mockResponse());
+        expect(petModel.updatePet.mock.calls[0][1]).toEqual({ photo_url: 'http://localhost:5000/uploads/2.png' });
+        expect(unlink).toHaveBeenCalledWith(expect.stringMatching(/uploads[\\/]1\.png$/), expect.any(Function));
+    });
+
+    test('if the update fails, the new photo is deleted and the old one kept', async () => {
+        petModel.getPetById.mockResolvedValue(savedPet);
+        petModel.updatePet.mockRejectedValue(new Error('db down'));
+        const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        await petController.updatePet(request({ params: { id: 40 }, body: {}, file: { filename: '2.png', path: '/up/2.png' } }), mockResponse());
+        spy.mockRestore();
+        expect(unlink).toHaveBeenCalledWith('/up/2.png', expect.any(Function));
+        expect(unlink).not.toHaveBeenCalledWith(expect.stringMatching(/1\.png$/), expect.any(Function));
+    });
+});

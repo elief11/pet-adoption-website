@@ -1,5 +1,5 @@
 const petModel = require('../models/petModel');
-const { photoUrl, removeFile } = require('../middleware/uploadPetPhoto');
+const { photoUrl, removeFile, deletePhotoFile } = require('../middleware/uploadPetPhoto');
 
 // Get all pets (public): GET /api/pets with the optional filters of petModel.getAllPets
 // (for example ?status=available). The model ignores unknown or invalid values.
@@ -110,7 +110,14 @@ const updatePet = async (req, res) => {
     const affectedRows = await petModel.updatePet(petId, petData, shelterUserId);
 
     if (affectedRows === 0) {
+      if (req.file) removeFile(req.file.path);
       return res.status(404).json({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });
+    }
+
+    // A new photo replaced the old one: delete the old file so uploads/ does not keep it forever.
+    // Without a new photo the pet keeps its photo (only the fields sent are changed).
+    if (req.file && existing.photo_url && existing.photo_url !== petData.photo_url) {
+      deletePhotoFile(existing.photo_url);
     }
 
     // Answer the pet as it is now saved (unchanged fields and photo included)
@@ -118,6 +125,7 @@ const updatePet = async (req, res) => {
     res.json({ success: true, message: "Pet updated successfully", pet: pet || null });
   } catch (err) {
     console.error("Error updating pet:", err);
+    if (req.file) removeFile(req.file.path);   // the old photo is kept, the new one is not used
     res.status(500).json({ success: false, message: "Server error" });
   }
 };

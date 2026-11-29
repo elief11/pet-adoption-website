@@ -73,6 +73,24 @@ function removeFile(filePath) {
     if (filePath) fs.unlink(filePath, () => {});
 }
 
+// Deletes the file behind a saved photo address (http://localhost:5000/uploads/<file>), used when a
+// photo is replaced or its pet deleted. Only a file directly inside backend/uploads can be deleted:
+// any other address (another site, "../" tricks) is ignored.
+function deletePhotoFile(url) {
+    if (!url) return false;
+    let pathname;
+    try {
+        pathname = new URL(String(url), 'http://localhost').pathname;
+    } catch (e) {
+        return false;
+    }
+    if (!pathname.startsWith('/uploads/')) return false;
+    const name = decodeURIComponent(pathname.slice('/uploads/'.length));
+    if (!name || name !== path.basename(name) || name.startsWith('.')) return false;
+    removeFile(path.join(UPLOAD_DIR, name));
+    return true;
+}
+
 // Address of an uploaded photo: http://localhost:5000/uploads/<file>
 function photoUrl(req, file) {
     return `${req.protocol}://${req.get('host')}/uploads/${file.filename}`;
@@ -138,6 +156,7 @@ module.exports = {
     isAllowedPhoto,
     looksLikeImage,
     removeFile,
+    deletePhotoFile,
     photoUrl,
     UPLOAD_DIR,
     PHOTO_RULES,
