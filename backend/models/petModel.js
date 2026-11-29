@@ -1,7 +1,27 @@
 const pool = require('../db');
 
-// Get all pets
-const getAllPets = async (filters) => {
+// The statuses a pet can have (same list as the `status` ENUM of the pets table)
+const PET_STATUSES = ['available', 'reserved', 'adopted'];
+const MAX_PAGE_SIZE = 100;
+
+// A query-string value as a whole number between min and max, or null (missing or invalid)
+function toInt(value, min, max) {
+  if (value === undefined || value === null || value === '') return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < min || n > max) return null;
+  return n;
+}
+
+// A query-string value as trimmed lower-case text ('' when missing)
+function toText(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+// Get all pets (the public Pets page). Every filter is optional; a missing or invalid one is
+// ignored, so GET /api/pets always answers the list:
+//   status   available | reserved | adopted   e.g. ?status=available for adoptable pets only
+//   limit    1-100 pets per page, offset = how many to skip (only with limit)
+const getAllPets = async (filters = {}) => {
   let sql = "SELECT * FROM pets WHERE 1=1";
   const params = [];
 
@@ -16,9 +36,10 @@ const getAllPets = async (filters) => {
     params.push(filters.gender);
   }
 
-  if (filters.status) {
+  const status = toText(filters.status);
+  if (PET_STATUSES.includes(status)) {
     sql += " AND status = ?";
-    params.push(filters.status);
+    params.push(status);
   }
 
   if (filters.maxAge) {
@@ -34,15 +55,16 @@ const getAllPets = async (filters) => {
     }
   }
 
-  // Pagination
-  if (filters.limit) {
+  // Pagination (MySQL only accepts OFFSET after LIMIT)
+  const limit = toInt(filters.limit, 1, MAX_PAGE_SIZE);
+  if (limit !== null) {
     sql += " LIMIT ?";
-    params.push(Number(filters.limit));
-  }
-
-  if (filters.offset) {
-    sql += " OFFSET ?";
-    params.push(Number(filters.offset));
+    params.push(limit);
+    const offset = toInt(filters.offset, 0, Number.MAX_SAFE_INTEGER);
+    if (offset) {
+      sql += " OFFSET ?";
+      params.push(offset);
+    }
   }
 
   const [rows] = await pool.query(sql, params);

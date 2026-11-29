@@ -1,22 +1,14 @@
 const petModel = require('../models/petModel');
 
-// Get all pets
+// Get all pets (public): GET /api/pets with the optional filters of petModel.getAllPets
+// (for example ?status=available). The model ignores unknown or invalid values.
 const getAllPets = async (req, res) => {
   try {
-    const pets = await petModel.getAllPets({
-      limit: req.query.limit,
-      offset: req.query.offset,
-      species: req.query.species,
-      gender: req.query.gender,
-      minAge: req.query.minAge,
-      maxAge: req.query.maxAge,
-      sort: req.query.sort
-    });
-
+    const pets = await petModel.getAllPets(req.query || {});
     res.status(200).json({ success: true, data: pets });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ success: false, message: 'Server error' });
+    console.error('Error loading pets:', err);
+    res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'The pets could not be loaded. Please try again later.' });
   }
 };
 
