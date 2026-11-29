@@ -151,21 +151,26 @@ const getPetsByUser = async (userId) => {
 //   }
 // };
 
-// Add new pet
+// Add a new pet for a shelter and return its new id.
+// The values were checked by middleware/validatePet.js; only the known columns are written and
+// the owner is always the shelter given by the controller (the logged-in user).
 const addPet = async (pet, shelterUserId) => {
-  const { name, species, breed, age, gender, status, photo_url } = pet;
-
-  try {
-    const [result] = await pool.query(
-      `INSERT INTO pets 
-       (name, species, breed, age, gender, status, photo_url, user_id) 
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [name, species, breed, age, gender, status, photo_url, shelterUserId]
-    );
-    return result.insertId;
-  } catch (err) {
-    throw err;
-  }
+  const values = [
+    pet.name,
+    pet.species,
+    pet.breed,
+    pet.age === undefined || pet.age === '' ? null : pet.age,
+    pet.gender,
+    pet.status,
+    pet.photo_url || null,
+    shelterUserId
+  ];
+  const [result] = await pool.query(
+    `INSERT INTO pets (name, species, breed, age, gender, status, photo_url, user_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    values
+  );
+  return result.insertId;
 };
 
 

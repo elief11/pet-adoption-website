@@ -1,0 +1,62 @@
+// Unit tests for the pet controller (controllers/petController.js).
+// The pet model is replaced by a fake, so no MySQL database is needed. The request body is
+// already checked by middleware/validatePet.js (see tests/validatePet.test.js).
+jest.mock('../models/petModel', () => ({
+    getAllPets: jest.fn(),
+    getPetById: jest.fn(),
+    getPetsByUser: jest.fn(),
+    addPet: jest.fn(),
+    updatePet: jest.fn(),
+    deletePet: jest.fn()
+}));
+
+const petModel = require('../models/petModel');
+const petController = require('../controllers/petController');
+
+function mockResponse() {
+    const res = {};
+    res.status = jest.fn().mockReturnValue(res);
+    res.json = jest.fn().mockReturnValue(res);
+    return res;
+}
+
+// A request as Express gives it to the controller
+function request({ params = {}, body = {}, user = { id: 14, role: 'shelter' }, file, query = {} } = {}) {
+    return { params, body, user, file, query, protocol: 'http', get: () => 'localhost:5000' };
+}
+
+const savedPet = { pet_id: 40, name: 'Rex', species: 'Dog', breed: 'Labrador', age: 2, gender: 'male', status: 'available', photo_url: 'http://localhost:5000/uploads/1.png', user_id: 14, shelter_name: 'QA Shelter' };
+
+beforeEach(() => jest.resetAllMocks());
+
+describe('addPet - saving the pet details (task 282)', () => {
+    test('saves the cleaned details for the logged-in shelter and answers 201 with the saved pet', async () => {
+        petModel.addPet.mockResolvedValue(40);
+        petModel.getPetById.mockResolvedValue(savedPet);
+        const res = mockResponse();
+        await petController.addPet(request({
+            body: { name: 'Rex', species: 'Dog', breed: 'Labrador', age: 2, gender: 'male', status: 'available' },
+            file: { filename: '1.png', path: '/uploads/1.png' }
+        }), res);
+
+        expect(petModel.addPet).toHaveBeenCalledWith(
+            { name: 'Rex', species: 'Dog', breed: 'Labrador', age: 2, gender: 'male', status: 'available', photo_url: 'http://localhost:5000/uploads/1.png' },
+            14
+        );
+        expect(res.status).toHaveBeenCalledWith(201);
+        expect(res.json).toHaveBeenCalledWith({ success: true, message: 'Pet added successfully', petId: 40, pet: savedPet });
+    });
+
+    test('a database error is answered with a clear message, never the database text', async () => {
+        petModel.addPet.mockRejectedValue(new Error("Data too long for column 'name' at row 1"));
+        const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const res = mockResponse();
+        await petController.addPet(request({ body: { name: 'Rex' }, file: { filename: '1.png' } }), res);
+        spy.mockRestore();
+
+        expect(res.status).toHaveBeenCalledWith(500);
+        const body = res.json.mock.calls[0][0];
+        expect(body.code).toBe('SERVER_ERROR');
+        expect(body.message).not.toMatch(/column|Data too long/i);
+    });
+});

@@ -69,7 +69,9 @@ const addPet = async (req, res) => {
     }
 
     const newPetId = await petModel.addPet(petData, shelterUserId);
-    res.status(201).json({ success: true, message: 'Pet added successfully', petId: newPetId });
+    // Answer the pet as it was saved (same fields as GET /api/pets/:id), so the page can show it
+    const pet = await petModel.getPetById(newPetId);
+    res.status(201).json({ success: true, message: 'Pet added successfully', petId: newPetId, pet: pet || null });
   } catch (err) {
     // The database message (table and column names) is logged, never sent to the browser
     console.error('Error adding pet:', err);
