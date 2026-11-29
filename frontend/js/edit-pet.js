@@ -133,18 +133,34 @@ document.addEventListener("DOMContentLoaded", () => {
     return changes;
   }
 
+  // Remove a field's message as soon as the shelter changes that field
+  PetForm.FIELDS.forEach((field) => {
+    const input = form.elements[field];
+    if (!input || field === "photo") return;
+    input.addEventListener("input", () => {
+      PetForm.setFieldError(form, field, "");
+      if (messageBox.classList.contains("error") || messageBox.classList.contains("info")) {
+        PetForm.showMessage(messageBox, "", "");
+      }
+    });
+  });
+
+  let isSaving = false;   // true while the changes are being sent
+  let isSaved = false;    // true once saved (the page then opens My Pets)
+
   // Send only what changed
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!current) return;
+    if (!current || isSaving || isSaved) return;   // a second click or Enter while saving is ignored
 
+    // 1. Check every field before sending anything (same rules as the server)
     const values = PetForm.readValues(form);
-    const photoProblem = PetForm.checkPhoto(values.photo);
-    if (photoProblem) {
-      PetForm.setFieldError(form, "photo", photoProblem);
-      form.elements.photo.focus();
+    const errors = PetForm.validatePetValues(values, { requirePhoto: false });
+    if (PetForm.showFieldErrors(form, errors)) {
+      PetForm.showMessage(messageBox, "Please correct the fields marked in red.", "error");
       return;
     }
+
     const changes = changedFields(values);
     if (Object.keys(changes).length === 0 && !values.photo) {
       PetForm.showMessage(messageBox, "No changes to save.", "info");
@@ -155,22 +171,56 @@ document.addEventListener("DOMContentLoaded", () => {
     Object.entries(changes).forEach(([field, value]) => formData.append(field, value));
     if (values.photo) formData.append("photo", values.photo);
 
+    isSaving = true;
+    PetForm.setBusy(submitButton, true, "Saving…", "Update Pet");
+    PetForm.showMessage(messageBox, "", "");
+
     try {
+      // apiFetch adds the login token; a refused login (401) is handled by js/auth.js
       const response = await PetAuth.apiFetch(PET_URL, { method: "PUT", body: formData });
-      const data = await response.json();
+      let data = {};
+      try {
+        data = await response.json();
+      } catch (parseError) {
+        data = {};
+      }
+
       if (response.ok && data.success) {
+        // 2. Saved
+        isSaved = true;
+        PetForm.clearFieldErrors(form);
         if (data.pet) fillForm(data.pet);
         form.elements.photo.value = "";
         keepPhotoButton.hidden = true;
         localStorage.removeItem("selectedPetId");
+        PetForm.setBusy(submitButton, true, "Saved", "Update Pet");
         PetForm.showMessage(messageBox, "Pet updated successfully. Taking you back to My Pets…", "success");
         setTimeout(() => (window.location.href = "shelter-pets.html"), 1500);
+        return;
+      }
+
+      // 3. Refused: each message in the right place
+      if (response.status === 400 && PetForm.showServerFieldErrors(form, data)) {
+        PetForm.showMessage(messageBox, "Please correct the fields marked in red.", "error");
+      } else if (response.status === 404) {
+        PetForm.showMessage(messageBox, "This pet does not exist any more (it may have been deleted). Go back to My Pets.", "error");
+        disableForm(true);
+      } else if (data.code === "NOT_PET_OWNER") {
+        PetForm.showMessage(messageBox, "This pet belongs to another shelter, so you cannot change it.", "error");
+        disableForm(true);
+      } else if (response.status >= 500) {
+        PetForm.showMessage(messageBox, data.message || "The pet could not be updated. Please try again later.", "error");
       } else {
-        PetForm.showMessage(messageBox, data.message || "The pet could not be updated.", "error");
+        PetForm.showMessage(messageBox, data.message || "The pet could not be updated. Please check the form.", "error");
       }
     } catch (err) {
       console.error("Error updating pet:", err);
       PetForm.showMessage(messageBox, "Cannot connect to the server. Please check your connection and try again.", "error");
+    } finally {
+      if (!isSaved) {
+        isSaving = false;
+        PetForm.setBusy(submitButton, false, "Saving…", "Update Pet");
+      }
     }
   });
 

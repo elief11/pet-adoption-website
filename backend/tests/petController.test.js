@@ -78,7 +78,7 @@ describe('updatePet - only the owner shelter (task 292)', () => {
         const res = mockResponse();
         await petController.updatePet(request({ params: { id: '40' }, body, user: { id: 19, role: 'shelter' } }), res);
         expect(res.status).toHaveBeenCalledWith(403);
-        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'FORBIDDEN', message: 'You can only change pets that belong to your shelter' });
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'NOT_PET_OWNER', message: 'You can only change pets that belong to your shelter' });
         expect(petModel.updatePet).not.toHaveBeenCalled();
     });
 
@@ -190,7 +190,7 @@ describe('deletePet - only the owner shelter (task 306)', () => {
         const res = mockResponse();
         await petController.deletePet(request({ params: { id: 40 }, user: { id: 19, role: 'shelter' } }), res);
         expect(res.status).toHaveBeenCalledWith(403);
-        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'FORBIDDEN', message: 'You can only delete pets that belong to your shelter' });
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'NOT_PET_OWNER', message: 'You can only delete pets that belong to your shelter' });
         expect(petModel.deletePet).not.toHaveBeenCalled();
     });
 });

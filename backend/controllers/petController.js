@@ -88,7 +88,8 @@ const DATA_ERRORS = ['ER_DATA_TOO_LONG', 'WARN_DATA_TRUNCATED', 'ER_TRUNCATED_WR
 
 // Update a pet: PUT /api/pets/:id (shelters only).
 // Answers: 200 { success, message, pet } | 400 VALIDATION_ERROR / INVALID_PHOTO (from the
-// middleware, or a value the database refuses) | 403 FORBIDDEN | 404 PET_NOT_FOUND | 500 SERVER_ERROR.
+// middleware, or a value the database refuses) | 403 NOT_PET_OWNER (another shelter's pet; the
+// role check of requireShelter answers 403 FORBIDDEN) | 404 PET_NOT_FOUND | 500 SERVER_ERROR.
 // Only the shelter that owns the pet may change it (Bug #425: any shelter could change any pet,
 // and the update even moved the pet to that shelter). The owner never changes.
 const updatePet = async (req, res) => {
@@ -104,7 +105,7 @@ const updatePet = async (req, res) => {
     }
     if (Number(existing.user_id) !== Number(shelterUserId)) {
       if (req.file) removeFile(req.file.path);
-      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'You can only change pets that belong to your shelter' });
+      return res.status(403).json({ success: false, code: 'NOT_PET_OWNER', message: 'You can only change pets that belong to your shelter' });
     }
 
     // If a new photo is uploaded, set photo_url
@@ -143,7 +144,7 @@ const updatePet = async (req, res) => {
 
 // Delete a pet: DELETE /api/pets/:id (shelters only).
 // Answers 200 { success: true, message: 'Pet deleted', petId } when the pet is gone,
-// 403 FORBIDDEN (another shelter's pet), 404 PET_NOT_FOUND (nothing to delete),
+// 403 NOT_PET_OWNER (another shelter's pet), 404 PET_NOT_FOUND (nothing to delete),
 // 409 PET_IN_USE (the database refuses because other records use it), 500 SERVER_ERROR.
 const deletePet = async (req, res) => {
   const { id } = req.params;   // a positive whole number (validatePetId answered 404 otherwise)
@@ -156,7 +157,7 @@ const deletePet = async (req, res) => {
 
     // Only the shelter that owns the pet may delete it (Bug #425: any shelter could delete any pet)
     if (Number(existing.user_id) !== Number(req.user.id)) {
-      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'You can only delete pets that belong to your shelter' });
+      return res.status(403).json({ success: false, code: 'NOT_PET_OWNER', message: 'You can only delete pets that belong to your shelter' });
     }
 
     const affectedRows = await petModel.deletePet(id, req.user.id);
