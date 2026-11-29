@@ -9,7 +9,10 @@ function mockResponse() {
     return res;
 }
 
-function runNew(body, file) {
+// A photo that middleware/uploadPetPhoto.js accepted (every new pet needs one)
+const PHOTO = { path: '/tmp/pet-adoption-test-photo.png', filename: 'pet.png', mimetype: 'image/png' };
+
+function runNew(body, file = PHOTO) {
     const req = { body, file };
     const res = mockResponse();
     const next = jest.fn();
@@ -78,5 +81,14 @@ describe('validateNewPet - creating a pet (task 281)', () => {
         runNew({ ...valid, name: '' }, { path: '/tmp/uploads/123.png' });
         expect(unlink).toHaveBeenCalledWith('/tmp/uploads/123.png', expect.any(Function));
         unlink.mockRestore();
+    });
+});
+
+describe('validateNewPet - the photo (task 283)', () => {
+    test('a new pet without a photo: 400 with the message under "photo"', () => {
+        const { res, next } = runNew(valid, null);   // null: no photo (undefined would use the default)
+        expect(next).not.toHaveBeenCalled();
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.json.mock.calls[0][0].fields.photo).toBe('Please choose a photo of the pet');
     });
 });

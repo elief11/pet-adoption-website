@@ -1,21 +1,10 @@
 const express = require('express');
 const router = express.Router();
-const path = require('path');
-const multer = require('multer');
-
 const petController = require('../controllers/petController');
 const { authenticate, requireShelter } = require('../middleware/authMiddleware');
 const { validateNewPet } = require('../middleware/validatePet');
-
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'uploads/'),
-  filename: (req, file, cb) => {
-    cb(null, Date.now() + path.extname(file.originalname));
-  }
-});
-
-const upload = multer({ storage });
+// Photo upload: images only (JPG, PNG, GIF, WEBP), at most 5 MB, saved in backend/uploads
+const { uploadPetPhoto } = require('../middleware/uploadPetPhoto');
 
 /**
  * @swagger
@@ -123,13 +112,13 @@ router.get('/:id', petController.getPetById);
  *       201:
  *         description: Pet added successfully
  *       400:
- *         description: VALIDATION_ERROR - a field is missing or invalid (message, errors, fields)
+ *         description: VALIDATION_ERROR (a field is missing or invalid) or INVALID_PHOTO (not a JPG/PNG/GIF/WEBP image, or over 5 MB)
  *       401:
  *         description: Unauthorized
  *       403:
  *         description: FORBIDDEN - only shelters can add pets
  */
-router.post('/', authenticate, requireShelter, upload.single('photo'), validateNewPet, petController.addPet);
+router.post('/', authenticate, requireShelter, uploadPetPhoto, validateNewPet, petController.addPet);
 
 
 // Shelters: Update pet info
@@ -179,7 +168,7 @@ router.post('/', authenticate, requireShelter, upload.single('photo'), validateN
  *       404:
  *         description: Pet not found
  */
-router.put('/:id', authenticate, requireShelter, upload.single('photo'), petController.updatePet);
+router.put('/:id', authenticate, requireShelter, uploadPetPhoto, petController.updatePet);
 
 
 // Shelters: Delete pet

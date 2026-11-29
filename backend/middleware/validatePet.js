@@ -7,6 +7,7 @@
 //   age      required, a whole number of years from 0 to 30
 //   gender   required, male or female (any letter case)
 //   status   optional, available, reserved or adopted (any letter case)
+//   photo    required for a new pet (uploaded and checked before, by middleware/uploadPetPhoto.js)
 // If anything is wrong it answers 400 VALIDATION_ERROR with every message (errors), the first one
 // (message) and the message of each wrong field (fields), so the page can show it under that
 // field; a photo that was already uploaded is deleted and nothing is saved.
@@ -16,6 +17,8 @@
 
 const fs = require('fs');
 const { PET_RULES } = require('../utils/petRules');
+
+const PHOTO_MISSING = 'Please choose a photo of the pet';
 
 const TEXT_FIELDS = [
     { field: 'name', label: 'Name', missing: "Please enter the pet's name", max: PET_RULES.MAX_NAME_LENGTH },
@@ -78,9 +81,14 @@ function answerInvalid(req, res, errors, fields) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: errors[0], errors, fields });
 }
 
-// Express middleware for POST /api/pets
+// Express middleware for POST /api/pets: every new pet needs a photo (checked and saved
+// by middleware/uploadPetPhoto.js, which runs first)
 function validateNewPet(req, res, next) {
     const { errors, fields, data } = checkPet(req.body);
+    if (!req.file) {
+        errors.push(PHOTO_MISSING);
+        fields.photo = PHOTO_MISSING;
+    }
     if (errors.length > 0) return answerInvalid(req, res, errors, fields);
     req.body = data;
     next();

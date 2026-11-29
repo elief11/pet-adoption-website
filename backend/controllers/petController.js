@@ -1,4 +1,5 @@
 const petModel = require('../models/petModel');
+const { photoUrl, removeFile } = require('../middleware/uploadPetPhoto');
 
 // Get all pets (public): GET /api/pets with the optional filters of petModel.getAllPets
 // (for example ?status=available). The model ignores unknown or invalid values.
@@ -65,7 +66,7 @@ const addPet = async (req, res) => {
 
   try {
     if (req.file) {
-      petData.photo_url = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
+      petData.photo_url = photoUrl(req, req.file);
     }
 
     const newPetId = await petModel.addPet(petData, shelterUserId);
@@ -75,6 +76,7 @@ const addPet = async (req, res) => {
   } catch (err) {
     // The database message (table and column names) is logged, never sent to the browser
     console.error('Error adding pet:', err);
+    if (req.file) removeFile(req.file.path);   // no pet, so no photo to keep
     res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'The pet could not be saved. Please try again later.' });
   }
 };
