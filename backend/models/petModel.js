@@ -177,34 +177,23 @@ const addPet = async (pet, shelterUserId) => {
 };
 
 
-// Update pet info
-const updatePet = async (id, pet, shelterUserId) => {
-  try {
-    const { name, species, breed, age, gender, status, photo_url } = pet;
+// Columns a shelter may change; anything else in `changes` is ignored
+const EDITABLE_COLUMNS = ['name', 'species', 'breed', 'age', 'gender', 'status', 'photo_url'];
 
-    const [result] = await pool.query(
-      // Only the owner's pet is changed, and the owner (user_id) is never changed (Bug #425)
-      `UPDATE pets 
-       SET name = ?, species = ?, breed = ?, age = ?, gender = ?, status = ?, photo_url = ?
-       WHERE pet_id = ? AND user_id = ?`,
-      [
-        name || null,
-        species || null,
-        breed || null,
-        age || null,
-        gender || null,
-        status || null,
-        photo_url || null,
-        id,
-        shelterUserId
-      ]
-    );
+// Update a pet of a shelter with only the values that were sent (already checked by
+// middleware/validatePet.js) and return the number of rows found (0 = not that shelter's pet).
+// A column that is not in `changes` keeps its value: the old query wrote every column with
+// `value || null`, so editing a pet without a new photo set photo_url to NULL (Bug #424).
+// Only the owner's pet is changed, and the owner (user_id) is never changed (Bug #425).
+const updatePet = async (id, changes, shelterUserId) => {
+  const columns = EDITABLE_COLUMNS.filter((column) => changes && changes[column] !== undefined);
+  if (columns.length === 0) return 0;
 
-    return result.affectedRows;
-  } catch (err) {
-    console.error('Error in updatePet:', err);
-    throw err;
-  }
+  const sql = `UPDATE pets SET ${columns.map((column) => `${column} = ?`).join(', ')}
+               WHERE pet_id = ? AND user_id = ?`;
+  const params = [...columns.map((column) => changes[column]), id, shelterUserId];
+  const [result] = await pool.query(sql, params);
+  return result.affectedRows;
 };
 
 

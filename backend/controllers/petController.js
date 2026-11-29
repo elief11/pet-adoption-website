@@ -113,7 +113,9 @@ const updatePet = async (req, res) => {
       return res.status(404).json({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });
     }
 
-    res.json({ success: true, message: "Pet updated successfully" });
+    // Answer the pet as it is now saved (unchanged fields and photo included)
+    const pet = await petModel.getPetById(petId);
+    res.json({ success: true, message: "Pet updated successfully", pet: pet || null });
   } catch (err) {
     console.error("Error updating pet:", err);
     res.status(500).json({ success: false, message: "Server error" });
