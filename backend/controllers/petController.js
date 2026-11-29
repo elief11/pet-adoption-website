@@ -153,6 +153,11 @@ const deletePet = async (req, res) => {
       return res.status(404).json({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });
     }
 
+    // Only the shelter that owns the pet may delete it (Bug #425: any shelter could delete any pet)
+    if (Number(existing.user_id) !== Number(req.user.id)) {
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'You can only delete pets that belong to your shelter' });
+    }
+
     const affectedRows = await petModel.deletePet(id);
     if (affectedRows === 0) {
       return res.status(404).json({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });

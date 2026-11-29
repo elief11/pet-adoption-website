@@ -170,3 +170,14 @@ describe('deletePet - the pet must exist (task 305)', () => {
         expect(petModel.deletePet).not.toHaveBeenCalled();
     });
 });
+
+describe('deletePet - only the owner shelter (task 306)', () => {
+    test('another shelter gets 403 and the pet is not deleted', async () => {
+        petModel.getPetById.mockResolvedValue(savedPet);   // user_id 14
+        const res = mockResponse();
+        await petController.deletePet(request({ params: { id: 40 }, user: { id: 19, role: 'shelter' } }), res);
+        expect(res.status).toHaveBeenCalledWith(403);
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'FORBIDDEN', message: 'You can only delete pets that belong to your shelter' });
+        expect(petModel.deletePet).not.toHaveBeenCalled();
+    });
+});
