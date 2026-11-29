@@ -104,5 +104,71 @@
     });
   }
 
-  window.PetForm = { RULES, FIELDS, PHOTO_MESSAGES, readValues, showMessage, setFieldError, clearFieldErrors, checkPhoto, setupPhotoInput };
+  // Checks the values with the server's rules. Returns { field: message } ({} when all is fine).
+  // requirePhoto: a new pet needs a photo; the edit page keeps the current one when none is chosen.
+  function validatePetValues(values, { requirePhoto = false } = {}) {
+    const errors = {};
+    const textRules = [
+      ["name", "Name", "Please enter the pet's name.", RULES.MAX_NAME],
+      ["species", "Species", "Please enter the species (for example Dog or Cat).", RULES.MAX_SPECIES],
+      ["breed", "Breed", "Please enter the breed.", RULES.MAX_BREED]
+    ];
+    textRules.forEach(([field, label, missing, max]) => {
+      const value = values[field];
+      if (!value) errors[field] = missing;
+      else if (value.length > max) errors[field] = `${label} must be at most ${max} characters.`;
+      else if (RULES.FORBIDDEN_CHARS.test(value)) errors[field] = `${label} cannot contain < or > characters.`;
+    });
+
+    if (values.age === "") errors.age = "Please enter the age.";
+    else if (!/^\d+$/.test(values.age) || Number(values.age) > RULES.MAX_AGE) {
+      errors.age = `Age must be a whole number of years from 0 to ${RULES.MAX_AGE}.`;
+    }
+
+    if (!values.gender) errors.gender = "Please choose the gender.";
+    else if (!RULES.GENDERS.includes(values.gender)) errors.gender = "Gender must be male or female.";
+
+    if (values.status && !RULES.STATUSES.includes(values.status)) {
+      errors.status = "Status must be available, reserved or adopted.";
+    }
+
+    const photoProblem = checkPhoto(values.photo);
+    if (photoProblem) errors.photo = photoProblem;
+    else if (requirePhoto && !values.photo) errors.photo = PHOTO_MESSAGES.MISSING;
+
+    return errors;
+  }
+
+  // Shows the messages of validatePetValues() under the fields; focuses the first wrong field.
+  // Returns true when there was at least one error.
+  function showFieldErrors(form, errors) {
+    FIELDS.forEach((field) => setFieldError(form, field, errors[field] || ""));
+    const first = FIELDS.find((field) => errors[field]);
+    if (first && form.elements[first]) form.elements[first].focus();
+    return Boolean(first);
+  }
+
+  // Server refusal (400 VALIDATION_ERROR / INVALID_PHOTO with `fields`): each message under its
+  // field. Returns true when at least one message could be placed under a field.
+  function showServerFieldErrors(form, data) {
+    const fields = (data && data.fields) || {};
+    const known = FIELDS.filter((field) => fields[field]);
+    known.forEach((field) => setFieldError(form, field, fields[field].replace(/\.?$/, ".")));
+    if (known.length && form.elements[known[0]]) form.elements[known[0]].focus();
+    return known.length > 0;
+  }
+
+  // Button state while a request is on its way (a second click or Enter is ignored by the page)
+  function setBusy(button, busy, busyLabel, label) {
+    if (!button) return;
+    button.disabled = busy;
+    button.textContent = busy ? busyLabel : label;
+  }
+
+  window.PetForm = {
+    RULES, FIELDS, PHOTO_MESSAGES,
+    readValues, showMessage, setFieldError, clearFieldErrors,
+    checkPhoto, setupPhotoInput,
+    validatePetValues, showFieldErrors, showServerFieldErrors, setBusy
+  };
 })();
