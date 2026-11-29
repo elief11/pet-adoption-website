@@ -32,6 +32,7 @@ function containsPattern(text) {
 // Get all pets (the public Pets page). Every filter is optional; a missing or invalid one is
 // ignored, so GET /api/pets always answers the list:
 //   name     part of the name, any letter case          e.g. ?name=mil finds Milo
+//   breed    part of the breed, any letter case         e.g. ?breed=short finds "British Shorthair"
 //   species  the exact species, any letter case          e.g. ?species=cat (also finds "Cat")
 //   status   available | reserved | adopted   e.g. ?status=available for adoptable pets only
 //   limit    1-100 pets per page, offset = how many to skip (only with limit)
@@ -44,6 +45,12 @@ const getAllPets = async (filters = {}) => {
   if (name) {
     sql += " AND p.name LIKE ?";
     params.push(containsPattern(name));
+  }
+
+  const breed = toText(filters.breed).replace(/\s+/g, ' ');
+  if (breed) {
+    sql += " AND p.breed LIKE ?";
+    params.push(containsPattern(breed));
   }
 
   const species = toText(filters.species);

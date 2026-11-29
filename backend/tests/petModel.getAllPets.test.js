@@ -117,3 +117,12 @@ describe('filter by species (task 271)', () => {
         expect(params).toEqual(['cat']);
     });
 });
+
+describe('filter by breed (task 272)', () => {
+    test('?breed=short finds breeds containing "short", together with other filters', async () => {
+        await petModel.getAllPets({ breed: ' Short ', species: 'cat' });
+        const { sql, params } = lastCall();
+        expect(sql).toMatch(/p\.breed LIKE \? AND LOWER\(p\.species\) = \?/);
+        expect(params).toEqual(['%short%', 'cat']);
+    });
+});
