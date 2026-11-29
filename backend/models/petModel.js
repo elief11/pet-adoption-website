@@ -161,7 +161,10 @@ const addPet = async (pet, shelterUserId) => {
     pet.breed,
     pet.age === undefined || pet.age === '' ? null : pet.age,
     pet.gender,
-    pet.status,
+    // A new pet starts as "available" unless the shelter chose another status. Sending
+    // undefined stored NULL instead of the column default, and a pet without a status
+    // made the Pets page fail for everyone (Bug #427).
+    PET_STATUSES.includes(pet.status) ? pet.status : PET_RULES.DEFAULT_STATUS,
     pet.photo_url || null,
     shelterUserId
   ];
