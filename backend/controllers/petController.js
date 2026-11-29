@@ -15,18 +15,19 @@ const getAllPets = async (req, res) => {
 
 
 
-// Get a single pet by ID
+// Get a single pet by ID: GET /api/pets/:id (public). The id was checked by validatePetId.
+// The edit page uses it to load the pet's current information (with its owner, user_id).
 const getPetById = async (req, res) => {
   const { id } = req.params;
   try {
     const pet = await petModel.getPetById(id);
     if (!pet) {
-      return res.status(404).json({ success: false, message: 'Pet not found' });
+      return res.status(404).json({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });
     }
     res.status(200).json({ success: true, data: pet });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ success: false, message: 'Server error' });
+    console.error('Error loading pet:', err);
+    res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'The pet could not be loaded. Please try again later.' });
   }
 };
 

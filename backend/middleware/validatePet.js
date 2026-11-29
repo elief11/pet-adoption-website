@@ -94,4 +94,18 @@ function validateNewPet(req, res, next) {
     next();
 }
 
-module.exports = { validateNewPet, checkPet, cleanText };
+// Express middleware for routes with a pet id (/api/pets/:id): the id must be a positive whole
+// number. Anything else ("abc", "1.5", "-3") is answered 404 "Pet not found" at once; before,
+// MySQL strict mode refused a text id in UPDATE/DELETE and the API answered 500 (Bug #429).
+const PET_ID_PATTERN = /^[1-9]\d{0,9}$/;
+
+function validatePetId(req, res, next) {
+    const id = String((req.params && req.params.id) || '');
+    if (!PET_ID_PATTERN.test(id) || Number(id) > 2147483647) {
+        return res.status(404).json({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });
+    }
+    req.params.id = Number(id);
+    next();
+}
+
+module.exports = { validateNewPet, validatePetId, checkPet, cleanText };

@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const petController = require('../controllers/petController');
 const { authenticate, requireShelter } = require('../middleware/authMiddleware');
-const { validateNewPet } = require('../middleware/validatePet');
+const { validateNewPet, validatePetId } = require('../middleware/validatePet');
 // Photo upload: images only (JPG, PNG, GIF, WEBP), at most 5 MB, saved in backend/uploads
 const { uploadPetPhoto } = require('../middleware/uploadPetPhoto');
 
@@ -70,7 +70,7 @@ router.get('/my-pets', authenticate, requireShelter, petController.getPetsByUser
  *       404:
  *         description: Pet not found
  */
-router.get('/:id', petController.getPetById);
+router.get('/:id', validatePetId, petController.getPetById);
 
 
 // router.get('/my-adopted-pets', authenticate, requireAdopter, petController.getPetsByAdopter);
@@ -168,7 +168,7 @@ router.post('/', authenticate, requireShelter, uploadPetPhoto, validateNewPet, p
  *       404:
  *         description: Pet not found
  */
-router.put('/:id', authenticate, requireShelter, uploadPetPhoto, petController.updatePet);
+router.put('/:id', authenticate, requireShelter, validatePetId, uploadPetPhoto, petController.updatePet);
 
 
 // Shelters: Delete pet

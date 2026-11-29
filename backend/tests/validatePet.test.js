@@ -92,3 +92,29 @@ describe('validateNewPet - the photo (task 283)', () => {
         expect(res.json.mock.calls[0][0].fields.photo).toBe('Please choose a photo of the pet');
     });
 });
+
+describe('validatePetId - the pet id in the URL (task 293)', () => {
+    const { validatePetId } = require('../middleware/validatePet');
+    function runId(id) {
+        const req = { params: { id } };
+        const res = mockResponse();
+        const next = jest.fn();
+        validatePetId(req, res, next);
+        return { req, res, next };
+    }
+
+    test('a positive whole number continues, as a number', () => {
+        const { req, next } = runId('25');
+        expect(next).toHaveBeenCalled();
+        expect(req.params.id).toBe(25);
+    });
+
+    test('anything else is answered 404 "Pet not found" (never a 500)', () => {
+        for (const id of ['abc', '1.5', '-3', '0', '25abc', '99999999999', '']) {
+            const { res, next } = runId(id);
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(404);
+            expect(res.json).toHaveBeenCalledWith({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });
+        }
+    });
+});
