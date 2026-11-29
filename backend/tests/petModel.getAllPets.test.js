@@ -89,3 +89,22 @@ describe('pet information and image references (task 266)', () => {
         expect(params).toEqual([14]);
     });
 });
+
+describe('search by name (task 270)', () => {
+    test('?name=mil looks for names containing "mil" (any letter case)', async () => {
+        await petModel.getAllPets({ name: '  MIL ' });
+        const { sql, params } = lastCall();
+        expect(sql).toMatch(/p\.name LIKE \?/);
+        expect(params).toEqual(['%mil%']);
+    });
+
+    test('% and _ typed in the search are searched as themselves, not as wildcards', async () => {
+        await petModel.getAllPets({ name: '50%_off' });
+        expect(lastCall().params).toEqual(['%50\\%\\_off%']);
+    });
+
+    test('an empty search is ignored', async () => {
+        await petModel.getAllPets({ name: '   ' });
+        expect(lastCall().sql).not.toMatch(/LIKE/);
+    });
+});

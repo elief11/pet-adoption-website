@@ -78,7 +78,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Filter pets
   const filterPets = () => {
-    const searchText = searchInput.value.toLowerCase();
+    // Search by name: part of the name, any letter case, extra spaces ignored ("  MIL " finds Milo)
+    const searchText = searchInput.value.trim().replace(/\s+/g, " ").toLowerCase();
     const breedText = breedInput ? breedInput.value.toLowerCase() : "";
     const selectedSpecies = speciesFilter.value.toLowerCase();
     const selectedGender = genderFilter.value.toLowerCase();

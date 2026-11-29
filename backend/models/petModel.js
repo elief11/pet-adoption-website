@@ -24,8 +24,14 @@ function toText(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
+// "contains" pattern for LIKE: % and _ typed by the user are searched as themselves
+function containsPattern(text) {
+  return '%' + text.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+}
+
 // Get all pets (the public Pets page). Every filter is optional; a missing or invalid one is
 // ignored, so GET /api/pets always answers the list:
+//   name     part of the name, any letter case          e.g. ?name=mil finds Milo
 //   status   available | reserved | adopted   e.g. ?status=available for adoptable pets only
 //   limit    1-100 pets per page, offset = how many to skip (only with limit)
 const getAllPets = async (filters = {}) => {
@@ -33,6 +39,12 @@ const getAllPets = async (filters = {}) => {
   const params = [];
 
   // Filtering
+  const name = toText(filters.name).replace(/\s+/g, ' ');
+  if (name) {
+    sql += " AND p.name LIKE ?";
+    params.push(containsPattern(name));
+  }
+
   if (filters.species) {
     sql += " AND p.species = ?";
     params.push(filters.species);
