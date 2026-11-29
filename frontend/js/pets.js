@@ -110,7 +110,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const name = (pet.name || "").toLowerCase();
   const breed = (pet.breed || "").toLowerCase();
   const species = (pet.species || "").trim().toLowerCase();
-  const gender = (pet.gender || "").toLowerCase();
+  const gender = (pet.gender || "").trim().toLowerCase();
 
   const matchesName = name.includes(searchText);
   const matchesBreed = breed.includes(breedText); 

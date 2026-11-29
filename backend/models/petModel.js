@@ -2,6 +2,8 @@ const pool = require('../db');
 
 // The statuses a pet can have (same list as the `status` ENUM of the pets table)
 const PET_STATUSES = ['available', 'reserved', 'adopted'];
+// The genders a pet can have (the `gender` ENUM of the pets table)
+const PET_GENDERS = ['male', 'female'];
 const MAX_PAGE_SIZE = 100;
 
 // What the API returns for each pet: its details, its image reference and the shelter it belongs to.
@@ -34,6 +36,7 @@ function containsPattern(text) {
 //   name     part of the name, any letter case          e.g. ?name=mil finds Milo
 //   breed    part of the breed, any letter case         e.g. ?breed=short finds "British Shorthair"
 //   species  the exact species, any letter case          e.g. ?species=cat (also finds "Cat")
+//   gender   male | female (any letter case)
 //   status   available | reserved | adopted   e.g. ?status=available for adoptable pets only
 //   limit    1-100 pets per page, offset = how many to skip (only with limit)
 const getAllPets = async (filters = {}) => {
@@ -59,9 +62,10 @@ const getAllPets = async (filters = {}) => {
     params.push(species);
   }
 
-  if (filters.gender) {
+  const gender = toText(filters.gender);
+  if (PET_GENDERS.includes(gender)) {
     sql += " AND p.gender = ?";
-    params.push(filters.gender);
+    params.push(gender);
   }
 
   const status = toText(filters.status);
@@ -203,6 +207,7 @@ const updatePetStatus = async (pet_id, status) => {
 
 module.exports = {
   PET_STATUSES,
+  PET_GENDERS,
   getAllPets,
   getPetById,
   getPetsByUser,

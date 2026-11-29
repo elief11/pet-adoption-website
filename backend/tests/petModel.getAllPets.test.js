@@ -126,3 +126,17 @@ describe('filter by breed (task 272)', () => {
         expect(params).toEqual(['%short%', 'cat']);
     });
 });
+
+describe('filter by gender (task 273)', () => {
+    test('?gender=Female is sent as "female"', async () => {
+        await petModel.getAllPets({ gender: 'Female' });
+        const { sql, params } = lastCall();
+        expect(sql).toMatch(/p\.gender = \?/);
+        expect(params).toEqual(['female']);
+    });
+
+    test('a gender that does not exist is ignored instead of returning no pets', async () => {
+        await petModel.getAllPets({ gender: 'robot' });
+        expect(lastCall().sql).not.toMatch(/p\.gender = \?/);
+    });
+});
