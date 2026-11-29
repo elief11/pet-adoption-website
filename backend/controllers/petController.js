@@ -141,15 +141,17 @@ const updatePet = async (req, res) => {
 };
 
 
-// Delete a pet
+// Delete a pet: DELETE /api/pets/:id (shelters only).
+// Answers 200 { success: true, message: 'Pet deleted', petId } when the pet is gone,
+// 404 PET_NOT_FOUND when there is nothing to delete.
 const deletePet = async (req, res) => {
   const { id } = req.params;
   try {
     const affectedRows = await petModel.deletePet(id);
     if (affectedRows === 0) {
-      return res.status(404).json({ success: false, message: 'Pet not found' });
+      return res.status(404).json({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });
     }
-    res.status(200).json({ success: true, message: 'Pet deleted' });
+    res.status(200).json({ success: true, message: 'Pet deleted', petId: Number(id) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ success: false, message: 'Server error' });

@@ -148,3 +148,14 @@ describe('updatePet - errors (task 298)', () => {
         expect(res.json).toHaveBeenCalledWith({ success: false, code: 'SERVER_ERROR', message: 'The pet could not be updated. Please try again later.' });
     });
 });
+
+describe('deletePet - the deletion API (task 304)', () => {
+    test('deletes the pet and answers 200 with its id', async () => {
+        petModel.getPetById.mockResolvedValue(savedPet);
+        petModel.deletePet.mockResolvedValue(1);
+        const res = mockResponse();
+        await petController.deletePet(request({ params: { id: 40 } }), res);
+        expect(res.status).toHaveBeenCalledWith(200);
+        expect(res.json).toHaveBeenCalledWith({ success: true, message: 'Pet deleted', petId: 40 });
+    });
+});

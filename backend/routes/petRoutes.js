@@ -189,13 +189,15 @@ router.put('/:id', authenticate, requireShelter, validatePetId, uploadPetPhoto, 
  *         description: Pet ID
  *     responses:
  *       200:
- *         description: Pet deleted successfully
+ *         description: Pet deleted - { success true, message "Pet deleted", petId }
  *       401:
  *         description: Unauthorized
  *       403:
- *         description: FORBIDDEN - only shelters can delete pets
+ *         description: FORBIDDEN - only shelters can delete pets, and only their own pets
  *       404:
- *         description: Pet not found
+ *         description: PET_NOT_FOUND - no pet with this id (or the id is not a number)
+ *       500:
+ *         description: SERVER_ERROR - the pet could not be deleted
  */
 router.delete('/:id', authenticate, requireShelter, petController.deletePet);
 
