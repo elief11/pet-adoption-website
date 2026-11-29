@@ -8,6 +8,12 @@
 (function () {
   const API_ORIGIN = "http://localhost:5000";
   const PLACEHOLDER = "images/pet-placeholder.svg";
+  // Availability statuses (same as the pets table): the label shown and whether the pet can be requested
+  const STATUSES = {
+    available: { label: "Available", canRequest: true },
+    reserved: { label: "Reserved", canRequest: false },
+    adopted: { label: "Adopted", canRequest: false }
+  };
 
   // A value to show on the card ("N/A" when it is empty)
   function show(value) {
@@ -21,6 +27,34 @@
     if (/^https?:\/\//i.test(value)) return value;
     if (value.startsWith("/uploads/")) return API_ORIGIN + value;
     return PLACEHOLDER;
+  }
+
+  // "available" | "reserved" | "adopted" | "unknown" (any letter case, empty = unknown)
+  function statusOf(pet) {
+    const status = String((pet && pet.status) || "").trim().toLowerCase();
+    return STATUSES[status] ? status : "unknown";
+  }
+
+  function statusLabel(pet) {
+    const status = statusOf(pet);
+    return status === "unknown" ? "Not set" : STATUSES[status].label;
+  }
+
+  // Only an available pet can receive an adoption request
+  function isAvailable(pet) {
+    return statusOf(pet) === "available";
+  }
+
+  // <p><strong>Status:</strong> <span class="status-badge status-available">Available</span></p>
+  function statusLine(pet) {
+    const line = document.createElement("p");
+    const strong = document.createElement("strong");
+    strong.textContent = "Status: ";
+    const badge = document.createElement("span");
+    badge.className = "status-badge status-" + statusOf(pet);
+    badge.textContent = statusLabel(pet);
+    line.append(strong, badge);
+    return line;
   }
 
   // <p><strong>Label:</strong> value</p>
@@ -55,8 +89,9 @@
       detailLine("Species", show(pet.species)),
       detailLine("Breed", show(pet.breed)),
       detailLine("Age", show(pet.age)),
-      detailLine("Status", show(pet.status))
+      statusLine(pet)
     );
+    card.dataset.status = statusOf(pet);
     return card;
   }
 
@@ -70,5 +105,18 @@
     return button;
   }
 
-  window.PetCard = { createPetCard, createButton, photoSrc, show, PLACEHOLDER };
+  // The adoption button of the Pets page: enabled only for an available pet,
+  // otherwise disabled and saying why ("Reserved", "Adopted", "Not available")
+  function createAdoptButton(pet) {
+    const status = statusOf(pet);
+    const label = status === "available" ? "Adopt Me" : status === "unknown" ? "Not available" : STATUSES[status].label;
+    const button = createButton(label, "btn-primary btn-adopt", { petId: pet.pet_id });
+    if (status !== "available") {
+      button.disabled = true;
+      button.title = "This pet cannot be requested right now";
+    }
+    return button;
+  }
+
+  window.PetCard = { createPetCard, createButton, createAdoptButton, photoSrc, show, statusOf, statusLabel, isAvailable, PLACEHOLDER };
 })();

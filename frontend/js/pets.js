@@ -50,12 +50,8 @@ document.addEventListener("DOMContentLoaded", () => {
     pets.forEach((pet) => {
       // js/pet-card.js shows every value as text, never as HTML (Bug #423)
       const card = PetCard.createPetCard(pet);
-      const adoptBtn = PetCard.createButton("Adopt Me", "btn-primary", { petId: pet.pet_id });
-      if (String(pet.status || "").toLowerCase() === "adopted") {
-        adoptBtn.disabled = true;
-        adoptBtn.style.backgroundColor = "#ccc";
-        adoptBtn.style.cursor = "not-allowed";
-      }
+      // Only available pets can be requested; reserved and adopted pets show why not
+      const adoptBtn = PetCard.createAdoptButton(pet);
       card.appendChild(adoptBtn);
 
       petsContainer.appendChild(card);

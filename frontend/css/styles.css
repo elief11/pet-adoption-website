@@ -1180,3 +1180,22 @@ footer {
 #accountInfo {
   margin-bottom: 20px;
 }
+
+/* Availability status on the pet cards (js/pet-card.js) */
+.status-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.status-badge.status-available { background: #e3f4e8; color: #1e7b34; }
+.status-badge.status-reserved { background: #fff1d6; color: #9a5b00; }
+.status-badge.status-adopted { background: #ececec; color: #555; }
+.status-badge.status-unknown { background: #fde8e8; color: #b42318; }
+.pet-card .btn-adopt:disabled {
+  background-color: #ccc;
+  color: #555;
+  cursor: not-allowed;
+}
