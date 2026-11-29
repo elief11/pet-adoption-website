@@ -124,3 +124,27 @@ describe('updatePet - the photo (task 296)', () => {
         expect(unlink).not.toHaveBeenCalledWith(expect.stringMatching(/1\.png$/), expect.any(Function));
     });
 });
+
+describe('updatePet - errors (task 298)', () => {
+    let spy;
+    beforeEach(() => { spy = jest.spyOn(console, 'error').mockImplementation(() => {}); });
+    afterEach(() => spy.mockRestore());
+
+    test('a value the database refuses: 400 with a message the shelter can act on', async () => {
+        petModel.getPetById.mockResolvedValue(savedPet);
+        petModel.updatePet.mockRejectedValue(Object.assign(new Error("Data too long for column 'name'"), { code: 'ER_DATA_TOO_LONG' }));
+        const res = mockResponse();
+        await petController.updatePet(request({ params: { id: 40 }, body: { name: 'Rex' } }), res);
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.json.mock.calls[0][0]).toMatchObject({ code: 'VALIDATION_ERROR' });
+        expect(res.json.mock.calls[0][0].message).not.toMatch(/column/i);
+    });
+
+    test('any other error: 500 SERVER_ERROR with a clear message, never the database text', async () => {
+        petModel.getPetById.mockRejectedValue(new Error('connect ECONNREFUSED 127.0.0.1:3306'));
+        const res = mockResponse();
+        await petController.updatePet(request({ params: { id: 40 }, body: { name: 'Rex' } }), res);
+        expect(res.status).toHaveBeenCalledWith(500);
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'SERVER_ERROR', message: 'The pet could not be updated. Please try again later.' });
+    });
+});

@@ -82,7 +82,13 @@ const addPet = async (req, res) => {
   }
 };
 
+// MySQL errors caused by a value the database cannot store (should not happen after validatePet,
+// but if it does the shelter gets a 400 it can act on instead of "Server error")
+const DATA_ERRORS = ['ER_DATA_TOO_LONG', 'WARN_DATA_TRUNCATED', 'ER_TRUNCATED_WRONG_VALUE', 'ER_TRUNCATED_WRONG_VALUE_FOR_FIELD', 'ER_WARN_DATA_OUT_OF_RANGE', 'ER_BAD_NULL_ERROR'];
+
 // Update a pet: PUT /api/pets/:id (shelters only).
+// Answers: 200 { success, message, pet } | 400 VALIDATION_ERROR / INVALID_PHOTO (from the
+// middleware, or a value the database refuses) | 403 FORBIDDEN | 404 PET_NOT_FOUND | 500 SERVER_ERROR.
 // Only the shelter that owns the pet may change it (Bug #425: any shelter could change any pet,
 // and the update even moved the pet to that shelter). The owner never changes.
 const updatePet = async (req, res) => {
@@ -124,9 +130,13 @@ const updatePet = async (req, res) => {
     const pet = await petModel.getPetById(petId);
     res.json({ success: true, message: "Pet updated successfully", pet: pet || null });
   } catch (err) {
+    // The database message (table and column names) is logged, never sent to the browser
     console.error("Error updating pet:", err);
     if (req.file) removeFile(req.file.path);   // the old photo is kept, the new one is not used
-    res.status(500).json({ success: false, message: "Server error" });
+    if (DATA_ERRORS.includes(err && err.code)) {
+      return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'One of the values is too long or not valid. Please check the form.' });
+    }
+    res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'The pet could not be updated. Please try again later.' });
   }
 };
 
