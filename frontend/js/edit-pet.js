@@ -42,33 +42,70 @@ document.addEventListener("DOMContentLoaded", () => {
     if (match) select.value = match.value;
   }
 
-  // Fill the form with the pet's saved details
+  // The pet as last loaded from (or saved to) the server: the page sends only real changes
+  let current = null;
+
+  // Fill the form with the pet's saved details and show its current photo
   function fillForm(pet) {
-    form.elements.name.value = pet.name || "";
-    form.elements.species.value = pet.species || "";
-    form.elements.breed.value = pet.breed || "";
-    form.elements.age.value = pet.age === null || pet.age === undefined ? "" : pet.age;
-    selectValue(form.elements.gender, pet.gender);
-    selectValue(form.elements.status, pet.status);
-    if (pet.photo_url) {
-      preview.src = window.PetCard ? PetCard.photoSrc(pet.photo_url) : pet.photo_url;
-    }
+    current = {
+      name: pet.name || "",
+      species: pet.species || "",
+      breed: pet.breed || "",
+      age: pet.age === null || pet.age === undefined ? "" : String(pet.age),
+      gender: String(pet.gender || "").toLowerCase(),
+      status: String(pet.status || "").toLowerCase()
+    };
+    form.elements.name.value = current.name;
+    form.elements.species.value = current.species;
+    form.elements.breed.value = current.breed;
+    form.elements.age.value = current.age;
+    selectValue(form.elements.gender, current.gender);
+    selectValue(form.elements.status, current.status);
+
+    const photo = window.PetCard ? PetCard.photoSrc(pet.photo_url) : pet.photo_url || "images/pet-placeholder.svg";
+    preview.src = photo;
+    preview.dataset.current = photo;   // shown again if a chosen file is refused
+    preview.alt = "Current photo of " + (pet.name || "the pet");
+    document.getElementById("petSummary").textContent =
+      `You are editing ${pet.name || "this pet"}` + (pet.shelter_name ? `, listed by ${pet.shelter_name}.` : ".");
   }
 
+  // Load the pet's current information from the server (GET /api/pets/:id)
   async function loadPet() {
+    disableForm(true);
+    PetForm.showMessage(messageBox, "Loading the pet's information…", "info");
     try {
       const response = await PetAuth.apiFetch(PET_URL);
-      const data = await response.json();
-      if (!response.ok || !data.success) {
-        disableForm(true);
-        PetForm.showMessage(messageBox, data.message || "This pet could not be loaded.", "error");
+      let data = {};
+      try {
+        data = await response.json();
+      } catch (parseError) {
+        data = {};
+      }
+
+      if (response.status === 404) {
+        PetForm.showMessage(messageBox, "This pet does not exist any more (it may have been deleted). Go back to My Pets.", "error");
         return;
       }
-      fillForm(data.data);
+      if (!response.ok || !data.success || !data.data) {
+        PetForm.showMessage(messageBox, data.message || "The pet's information could not be loaded. Please try again later.", "error");
+        return;
+      }
+
+      const pet = data.data;
+      // Only the shelter that owns the pet may change it (the server checks it too)
+      if (Number(pet.user_id) !== Number(PetAuth.user.id)) {
+        fillForm(pet);
+        PetForm.showMessage(messageBox, "This pet belongs to another shelter, so you cannot change it.", "error");
+        return;
+      }
+
+      fillForm(pet);
+      disableForm(false);
+      PetForm.showMessage(messageBox, "", "");
     } catch (err) {
       console.error("Error fetching pet:", err);
-      disableForm(true);
-      PetForm.showMessage(messageBox, "Cannot connect to the server. Please try again later.", "error");
+      PetForm.showMessage(messageBox, "Cannot connect to the server. Please check your connection and try again.", "error");
     }
   }
 
