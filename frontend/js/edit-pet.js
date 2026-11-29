@@ -1,104 +1,88 @@
+// Edit Pet page (edit-pet.html?id=<pet id>): a shelter changes the details or the photo of one of
+// its pets. js/auth.js (in the <head>) lets only shelters open this page; js/pet-form.js has the
+// rules, the photo preview and the messages shared with the Add Pet page.
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("editPetForm");
-  // js/auth.js (in the <head>) already checked who is logged in and sent everyone else away
   if (!window.PetAuth || !PetAuth.allowed) return;
-  const token = PetAuth.token;
-  const user = PetAuth.user;
 
-  // Get pet ID from localStorage instead of URL
-  const petId = localStorage.getItem("selectedPetId");
+  const messageBox = document.getElementById("formMessage");
+  const submitButton = document.getElementById("submitButton");
+  const preview = document.getElementById("photoPreview");
+
+  // Which pet: ?id= in the address (My Pets opens edit-pet.html?id=25), or the one My Pets
+  // saved before. The id must be a positive whole number.
+  const fromUrl = new URLSearchParams(window.location.search).get("id");
+  const rawId = fromUrl || localStorage.getItem("selectedPetId") || "";
+  const petId = /^[1-9]\d*$/.test(rawId) ? rawId : null;
+  const PET_URL = petId ? `http://localhost:5000/api/pets/${petId}` : null;
+
+  // Logout: clear the saved session
+  const logoutLink = document.querySelector(".btn-logout");
+  if (logoutLink) {
+    logoutLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      PetAuth.logout();
+    });
+  }
+
+  function disableForm(disabled) {
+    Array.from(form.elements).forEach((element) => (element.disabled = disabled));
+  }
+
   if (!petId) {
-    alert("No pet selected for editing.");
-    window.location.href = "shelter-pets.html";
+    disableForm(true);
+    PetForm.showMessage(messageBox, "No pet was chosen. Open My Pets and click Edit on the pet you want to change.", "error");
     return;
   }
 
-  // Fetch pet details
-  const fetchPet = async () => {
+  // Selects take the option whose value matches, ignoring letter case ("Male" → male)
+  function selectValue(select, value) {
+    const wanted = String(value || "").trim().toLowerCase();
+    const match = Array.from(select.options).find((option) => option.value.toLowerCase() === wanted);
+    if (match) select.value = match.value;
+  }
+
+  // Fill the form with the pet's saved details
+  function fillForm(pet) {
+    form.elements.name.value = pet.name || "";
+    form.elements.species.value = pet.species || "";
+    form.elements.breed.value = pet.breed || "";
+    form.elements.age.value = pet.age === null || pet.age === undefined ? "" : pet.age;
+    selectValue(form.elements.gender, pet.gender);
+    selectValue(form.elements.status, pet.status);
+    if (pet.photo_url) {
+      preview.src = window.PetCard ? PetCard.photoSrc(pet.photo_url) : pet.photo_url;
+    }
+  }
+
+  async function loadPet() {
     try {
-      const response = await PetAuth.apiFetch(`http://localhost:5000/api/pets/${petId}`, {
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
-        }
-      });
+      const response = await PetAuth.apiFetch(PET_URL);
       const data = await response.json();
-      if (!data.success) {
-        alert(data.message || "Failed to fetch pet details.");
-        window.location.href = "shelter-pets.html";
+      if (!response.ok || !data.success) {
+        disableForm(true);
+        PetForm.showMessage(messageBox, data.message || "This pet could not be loaded.", "error");
         return;
       }
-
-      // Prefill a <select> element
-      const prefillSelect = (selectElement, value) => {
-      if (!selectElement || !value) return;
-      const options = Array.from(selectElement.options);
-      const match = options.find(opt => opt.value.toLowerCase() === value.toLowerCase().trim());
-      if (match) selectElement.value = match.value;
-    };
-
-      
-      const pet = data.data;
-      form.name.value = pet.name || "";
-      form.species.value = pet.species || "";
-      form.breed.value = pet.breed || "";
-      form.age.value = pet.age || "";
-      prefillSelect(form.gender, pet.gender);
-      prefillSelect(form.status, pet.status);
-      const photoInput = form.photo;
-      const photoPreview = document.getElementById("photoPreview");
-
-     // Show current photo
-      if (pet.photo_url) {
-      photoPreview.src = pet.photo_url.startsWith("http") ? pet.photo_url : `http://localhost:5000${pet.photo_url}`;
-     }
-
-     // Update preview when user selects new file
-     photoInput.addEventListener("change", (e) => {
-     const file = e.target.files[0];
-     if (file) {
-      photoPreview.src = URL.createObjectURL(file);
-    }
-   });
-
+      fillForm(data.data);
     } catch (err) {
       console.error("Error fetching pet:", err);
-      alert("Server error. Please try again.");
-      window.location.href = "shelter-pets.html";
+      disableForm(true);
+      PetForm.showMessage(messageBox, "Cannot connect to the server. Please try again later.", "error");
     }
-   };
+  }
 
-   fetchPet();
-
-   // Submit updated pet
-   form.addEventListener("submit", async (e) => {
+  // Send the form
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
+    const values = PetForm.readValues(form);
     const formData = new FormData();
-    formData.append("name", form.name.value.trim());
-    formData.append("species", form.species.value.trim());
-    formData.append("breed", form.breed.value.trim());
-    formData.append("age", parseInt(form.age.value));
-    formData.append("gender", form.gender.value);
-    formData.append("status", form.status.value);
-
-    const photoFile = form.photo.files[0];
-    if (photoFile) {
-     formData.append("photo", photoFile);
-    }
-
-
-
+    ["name", "species", "breed", "age", "gender", "status"].forEach((field) => formData.append(field, values[field]));
+    if (values.photo) formData.append("photo", values.photo);
 
     try {
-      const response = await PetAuth.apiFetch(`http://localhost:5000/api/pets/${petId}`, {
-        method: "PUT",
-        headers: {
-          "Authorization": `Bearer ${token}`
-        },
-        body: formData
-      });
-
+      const response = await PetAuth.apiFetch(PET_URL, { method: "PUT", body: formData });
       const data = await response.json();
       if (data.success) {
         alert("Pet updated successfully!");
@@ -113,12 +97,5 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
- 
-  // Logout
-  document.querySelector(".btn-logout").addEventListener("click", (e) => {
-    e.preventDefault();
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    window.location.href = "login.html";
-  });
+  loadPet();
 });
