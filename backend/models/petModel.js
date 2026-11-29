@@ -1,12 +1,12 @@
 const pool = require('../db');
 
-// The statuses a pet can have (same list as the `status` ENUM of the pets table)
-const PET_STATUSES = ['available', 'reserved', 'adopted'];
-// The genders a pet can have (the `gender` ENUM of the pets table)
-const PET_GENDERS = ['male', 'female'];
+const { PET_RULES } = require('../utils/petRules');
+
+// The statuses and genders a pet can have (the ENUMs of the pets table) and its oldest age
+const PET_STATUSES = PET_RULES.STATUSES;
+const PET_GENDERS = PET_RULES.GENDERS;
+const MAX_PET_AGE = PET_RULES.MAX_AGE;
 const MAX_PAGE_SIZE = 100;
-// Oldest age (in years) a pet can be given
-const MAX_PET_AGE = 30;
 
 // What the API returns for each pet: its details, its image reference and the shelter it belongs to.
 // photo_url is the full address of the photo (http://localhost:5000/uploads/...), or null when

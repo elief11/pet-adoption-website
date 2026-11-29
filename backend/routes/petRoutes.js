@@ -5,6 +5,7 @@ const multer = require('multer');
 
 const petController = require('../controllers/petController');
 const { authenticate, requireShelter } = require('../middleware/authMiddleware');
+const { validateNewPet } = require('../middleware/validatePet');
 
 
 const storage = multer.diskStorage({
@@ -122,13 +123,13 @@ router.get('/:id', petController.getPetById);
  *       201:
  *         description: Pet added successfully
  *       400:
- *         description: Invalid input
+ *         description: VALIDATION_ERROR - a field is missing or invalid (message, errors, fields)
  *       401:
  *         description: Unauthorized
  *       403:
  *         description: FORBIDDEN - only shelters can add pets
  */
-router.post('/', authenticate, requireShelter, upload.single('photo'), petController.addPet);
+router.post('/', authenticate, requireShelter, upload.single('photo'), validateNewPet, petController.addPet);
 
 
 // Shelters: Update pet info

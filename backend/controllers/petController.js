@@ -55,13 +55,15 @@ const getPetsByUser = async (req, res) => {
 //   }
 // };
 
-// Add a new pet
+// Add a new pet: POST /api/pets (shelters only).
+// req.body was checked and cleaned by middleware/validatePet.js (validateNewPet), so it only holds
+// valid name, species, breed, age, gender and (optional) status. The pet always belongs to the
+// logged-in shelter (req.user.id from the token), never to an id sent by the browser.
 const addPet = async (req, res) => {
   const shelterUserId = req.user.id; // logged-in shelter ID
-  const petData = req.body;
+  const petData = { ...req.body };
 
   try {
-
     if (req.file) {
       petData.photo_url = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
     }
@@ -69,8 +71,9 @@ const addPet = async (req, res) => {
     const newPetId = await petModel.addPet(petData, shelterUserId);
     res.status(201).json({ success: true, message: 'Pet added successfully', petId: newPetId });
   } catch (err) {
+    // The database message (table and column names) is logged, never sent to the browser
     console.error('Error adding pet:', err);
-    res.status(500).json({ success: false, message: err.message });
+    res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'The pet could not be saved. Please try again later.' });
   }
 };
 

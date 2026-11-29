@@ -1,0 +1,89 @@
+// Validation of the pet data a shelter sends to POST /api/pets (add a pet).
+// It runs after the photo upload (multer reads the multipart/form-data body) and before the
+// controller, with the rules of utils/petRules.js:
+//   name     required, 1-100 characters, no < or >
+//   species  required, 1-50 characters, no < or >
+//   breed    required, 1-50 characters, no < or >
+//   age      required, a whole number of years from 0 to 30
+//   gender   required, male or female (any letter case)
+//   status   optional, available, reserved or adopted (any letter case)
+// If anything is wrong it answers 400 VALIDATION_ERROR with every message (errors), the first one
+// (message) and the message of each wrong field (fields), so the page can show it under that
+// field; a photo that was already uploaded is deleted and nothing is saved.
+// If everything is valid, req.body is replaced by the cleaned fields only (trimmed text, age as a
+// number, gender and status in lower case), so anything else the browser sends never reaches
+// the database - for example a user_id.
+
+const fs = require('fs');
+const { PET_RULES } = require('../utils/petRules');
+
+const TEXT_FIELDS = [
+    { field: 'name', label: 'Name', missing: "Please enter the pet's name", max: PET_RULES.MAX_NAME_LENGTH },
+    { field: 'species', label: 'Species', missing: 'Please enter the species (for example Dog or Cat)', max: PET_RULES.MAX_SPECIES_LENGTH },
+    { field: 'breed', label: 'Breed', missing: 'Please enter the breed', max: PET_RULES.MAX_BREED_LENGTH }
+];
+
+// Trimmed text with single spaces ('' for a missing value)
+function cleanText(value) {
+    if (value === undefined || value === null) return '';
+    return String(value).trim().replace(/\s+/g, ' ');
+}
+
+// Returns { errors, fields, data } for the submitted body
+function checkPet(body) {
+    const raw = body && typeof body === 'object' ? body : {};
+    const errors = [];
+    const fields = {};
+    const data = {};
+    const fail = (field, message) => {
+        errors.push(message);
+        if (!fields[field]) fields[field] = message;
+    };
+
+    for (const { field, label, missing, max } of TEXT_FIELDS) {
+        const value = cleanText(raw[field]);
+        if (!value) fail(field, missing);
+        else if (value.length > max) fail(field, `${label} must be at most ${max} characters`);
+        else if (PET_RULES.FORBIDDEN_CHARS.test(value)) fail(field, `${label} cannot contain < or > characters`);
+        else data[field] = value;
+    }
+
+    const age = cleanText(raw.age);
+    if (age === '') fail('age', 'Please enter the age');
+    else if (!/^\d+$/.test(age) || Number(age) > PET_RULES.MAX_AGE) {
+        fail('age', `Age must be a whole number of years from 0 to ${PET_RULES.MAX_AGE}`);
+    } else data.age = Number(age);
+
+    const gender = cleanText(raw.gender).toLowerCase();
+    if (!gender) fail('gender', 'Please choose the gender');
+    else if (!PET_RULES.GENDERS.includes(gender)) fail('gender', 'Gender must be male or female');
+    else data.gender = gender;
+
+    const status = cleanText(raw.status).toLowerCase();
+    if (status) {
+        if (!PET_RULES.STATUSES.includes(status)) fail('status', 'Status must be available, reserved or adopted');
+        else data.status = status;
+    }
+
+    return { errors, fields, data };
+}
+
+// Deletes a photo multer already saved, when the request is refused
+function discardUpload(file) {
+    if (file && file.path) fs.unlink(file.path, () => {});
+}
+
+function answerInvalid(req, res, errors, fields) {
+    discardUpload(req.file);
+    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: errors[0], errors, fields });
+}
+
+// Express middleware for POST /api/pets
+function validateNewPet(req, res, next) {
+    const { errors, fields, data } = checkPet(req.body);
+    if (errors.length > 0) return answerInvalid(req, res, errors, fields);
+    req.body = data;
+    next();
+}
+
+module.exports = { validateNewPet, checkPet, cleanText };
