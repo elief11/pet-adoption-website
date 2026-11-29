@@ -159,3 +159,14 @@ describe('deletePet - the deletion API (task 304)', () => {
         expect(res.json).toHaveBeenCalledWith({ success: true, message: 'Pet deleted', petId: 40 });
     });
 });
+
+describe('deletePet - the pet must exist (task 305)', () => {
+    test('a pet that does not exist (or was already deleted): 404, nothing deleted', async () => {
+        petModel.getPetById.mockResolvedValue(undefined);
+        const res = mockResponse();
+        await petController.deletePet(request({ params: { id: 99999 } }), res);
+        expect(res.status).toHaveBeenCalledWith(404);
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });
+        expect(petModel.deletePet).not.toHaveBeenCalled();
+    });
+});

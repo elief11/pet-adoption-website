@@ -145,8 +145,14 @@ const updatePet = async (req, res) => {
 // Answers 200 { success: true, message: 'Pet deleted', petId } when the pet is gone,
 // 404 PET_NOT_FOUND when there is nothing to delete.
 const deletePet = async (req, res) => {
-  const { id } = req.params;
+  const { id } = req.params;   // a positive whole number (validatePetId answered 404 otherwise)
   try {
+    // Verify the pet exists before doing anything
+    const existing = await petModel.getPetById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });
+    }
+
     const affectedRows = await petModel.deletePet(id);
     if (affectedRows === 0) {
       return res.status(404).json({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });

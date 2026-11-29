@@ -199,6 +199,6 @@ router.put('/:id', authenticate, requireShelter, validatePetId, uploadPetPhoto, 
  *       500:
  *         description: SERVER_ERROR - the pet could not be deleted
  */
-router.delete('/:id', authenticate, requireShelter, petController.deletePet);
+router.delete('/:id', authenticate, requireShelter, validatePetId, petController.deletePet);
 
 module.exports = router;
