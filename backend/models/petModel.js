@@ -38,6 +38,7 @@ function containsPattern(text) {
 //   species  the exact species, any letter case          e.g. ?species=cat (also finds "Cat")
 //   gender   male | female (any letter case)
 //   status   available | reserved | adopted   e.g. ?status=available for adoptable pets only
+//   sort     name | age | species, order asc (default) | desc   e.g. ?sort=name&order=desc
 //   limit    1-100 pets per page, offset = how many to skip (only with limit)
 const getAllPets = async (filters = {}) => {
   let sql = `SELECT ${PET_FIELDS} ${FROM_PETS} WHERE 1=1`;
@@ -79,10 +80,14 @@ const getAllPets = async (filters = {}) => {
     params.push(filters.maxAge);
   }
 
-  // Sorting (default: in the order the pets were added)
-  const allowedSort = ["name", "age", "species"];
-  if (allowedSort.includes(filters.sort)) {
-    sql += ` ORDER BY p.${filters.sort}, p.pet_id`;
+  // Sorting: ?sort=name | age | species with ?order=asc (default) | desc.
+  // Without a sort the pets come in the order they were added.
+  const sort = toText(filters.sort);
+  const order = toText(filters.order) === 'desc' ? 'DESC' : 'ASC';
+  if (sort === 'name' || sort === 'species') {
+    sql += ` ORDER BY p.${sort} ${order}, p.pet_id`;   // letter case is ignored (ci collation)
+  } else if (sort === 'age') {
+    sql += " ORDER BY p.age, p.pet_id";
   } else {
     sql += " ORDER BY p.pet_id";
   }

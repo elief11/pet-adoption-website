@@ -140,3 +140,19 @@ describe('filter by gender (task 273)', () => {
         expect(lastCall().sql).not.toMatch(/p\.gender = \?/);
     });
 });
+
+describe('sort by name (task 274)', () => {
+    test('?sort=name sorts A to Z, ?sort=name&order=desc Z to A, same names by id', async () => {
+        await petModel.getAllPets({ sort: 'name' });
+        expect(lastCall().sql).toMatch(/ORDER BY p\.name ASC, p\.pet_id/);
+        await petModel.getAllPets({ sort: 'Name', order: 'DESC' });
+        expect(lastCall().sql).toMatch(/ORDER BY p\.name DESC, p\.pet_id/);
+    });
+
+    test('a sort or order that is not allowed never reaches the SQL', async () => {
+        await petModel.getAllPets({ sort: 'name; DROP TABLE pets', order: 'sideways' });
+        const { sql } = lastCall();
+        expect(sql).toMatch(/ORDER BY p\.pet_id$/);
+        expect(sql).not.toMatch(/DROP/);
+    });
+});

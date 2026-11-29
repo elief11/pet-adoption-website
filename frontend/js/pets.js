@@ -126,9 +126,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const [key, order] = sortValue.split("-");
     filteredPets.sort((a, b) => {
       if (key === "name") {
-        if (a.name.toLowerCase() < b.name.toLowerCase()) return order === "asc" ? -1 : 1;
-        if (a.name.toLowerCase() > b.name.toLowerCase()) return order === "asc" ? 1 : -1;
-        return 0;
+        // Alphabetical, ignoring letter case and accents ("bella" next to "Bella");
+        // pets with the same name keep the order they were added
+        const byName = String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
+        return (order === "asc" ? byName : -byName) || (a.pet_id - b.pet_id);
       } else if (key === "age") {
         return order === "asc" ? a.age - b.age : b.age - a.age;
       }
