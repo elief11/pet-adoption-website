@@ -118,3 +118,41 @@ describe('validatePetId - the pet id in the URL (task 293)', () => {
         }
     });
 });
+
+describe('validatePetUpdate - editing a pet (task 294)', () => {
+    const { validatePetUpdate } = require('../middleware/validatePet');
+    function runUpdate(body, file) {
+        const req = { body, file };
+        const res = mockResponse();
+        const next = jest.fn();
+        validatePetUpdate(req, res, next);
+        return { req, res, next };
+    }
+
+    test('only the fields sent are checked and kept (here: the status alone)', () => {
+        const { req, next } = runUpdate({ status: 'Adopted' });
+        expect(next).toHaveBeenCalled();
+        expect(req.body).toEqual({ status: 'adopted' });
+    });
+
+    test('the same rules as when adding: age -3, gender robot, empty name are refused', () => {
+        expect(runUpdate({ age: '-3' }).res.json.mock.calls[0][0].fields.age).toBe('Age must be a whole number of years from 0 to 30');
+        expect(runUpdate({ gender: 'robot' }).res.json.mock.calls[0][0].fields.gender).toBe('Gender must be male or female');
+        const { res, next } = runUpdate({ name: '' });
+        expect(next).not.toHaveBeenCalled();
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.json.mock.calls[0][0].fields.name).toBe("Please enter the pet's name");
+    });
+
+    test('a new photo alone is a valid change', () => {
+        const { req, next } = runUpdate({}, PHOTO);
+        expect(next).toHaveBeenCalled();
+        expect(req.body).toEqual({});
+    });
+
+    test('nothing sent: 400 "Nothing to update"', () => {
+        const { res } = runUpdate({ user_id: 19 });
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.json.mock.calls[0][0].message).toBe('Nothing to update: change at least one detail or the photo');
+    });
+});

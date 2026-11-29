@@ -1,4 +1,5 @@
-// Validation of the pet data a shelter sends to POST /api/pets (add a pet).
+// Validation of the pet data a shelter sends to POST /api/pets (add a pet) and
+// PUT /api/pets/:id (edit a pet: the same rules, but only for the fields that are sent).
 // It runs after the photo upload (multer reads the multipart/form-data body) and before the
 // controller, with the rules of utils/petRules.js:
 //   name     required, 1-100 characters, no < or >
@@ -19,6 +20,7 @@ const fs = require('fs');
 const { PET_RULES } = require('../utils/petRules');
 
 const PHOTO_MISSING = 'Please choose a photo of the pet';
+const NOTHING_TO_UPDATE = 'Nothing to update: change at least one detail or the photo';
 
 const TEXT_FIELDS = [
     { field: 'name', label: 'Name', missing: "Please enter the pet's name", max: PET_RULES.MAX_NAME_LENGTH },
@@ -32,8 +34,10 @@ function cleanText(value) {
     return String(value).trim().replace(/\s+/g, ' ');
 }
 
-// Returns { errors, fields, data } for the submitted body
-function checkPet(body) {
+// Returns { errors, fields, data } for the submitted body.
+// partial = true (updates): only the fields that were sent are checked and kept; a field sent
+// empty is still an error ("Please enter the breed"), it is never saved as empty.
+function checkPet(body, { partial = false } = {}) {
     const raw = body && typeof body === 'object' ? body : {};
     const errors = [];
     const fields = {};
@@ -43,7 +47,10 @@ function checkPet(body) {
         if (!fields[field]) fields[field] = message;
     };
 
+    const sent = (field) => !partial || raw[field] !== undefined;
+
     for (const { field, label, missing, max } of TEXT_FIELDS) {
+        if (!sent(field)) continue;
         const value = cleanText(raw[field]);
         if (!value) fail(field, missing);
         else if (value.length > max) fail(field, `${label} must be at most ${max} characters`);
@@ -51,16 +58,20 @@ function checkPet(body) {
         else data[field] = value;
     }
 
-    const age = cleanText(raw.age);
-    if (age === '') fail('age', 'Please enter the age');
-    else if (!/^\d+$/.test(age) || Number(age) > PET_RULES.MAX_AGE) {
-        fail('age', `Age must be a whole number of years from 0 to ${PET_RULES.MAX_AGE}`);
-    } else data.age = Number(age);
+    if (sent('age')) {
+        const age = cleanText(raw.age);
+        if (age === '') fail('age', 'Please enter the age');
+        else if (!/^\d+$/.test(age) || Number(age) > PET_RULES.MAX_AGE) {
+            fail('age', `Age must be a whole number of years from 0 to ${PET_RULES.MAX_AGE}`);
+        } else data.age = Number(age);
+    }
 
-    const gender = cleanText(raw.gender).toLowerCase();
-    if (!gender) fail('gender', 'Please choose the gender');
-    else if (!PET_RULES.GENDERS.includes(gender)) fail('gender', 'Gender must be male or female');
-    else data.gender = gender;
+    if (sent('gender')) {
+        const gender = cleanText(raw.gender).toLowerCase();
+        if (!gender) fail('gender', 'Please choose the gender');
+        else if (!PET_RULES.GENDERS.includes(gender)) fail('gender', 'Gender must be male or female');
+        else data.gender = gender;
+    }
 
     const status = cleanText(raw.status).toLowerCase();
     if (status) {
@@ -94,6 +105,18 @@ function validateNewPet(req, res, next) {
     next();
 }
 
+// Express middleware for PUT /api/pets/:id: every field is optional, only the fields sent are
+// checked and changed; a new photo (req.file) also counts as a change.
+function validatePetUpdate(req, res, next) {
+    const { errors, fields, data } = checkPet(req.body, { partial: true });
+    if (errors.length === 0 && Object.keys(data).length === 0 && !req.file) {
+        errors.push(NOTHING_TO_UPDATE);
+    }
+    if (errors.length > 0) return answerInvalid(req, res, errors, fields);
+    req.body = data;
+    next();
+}
+
 // Express middleware for routes with a pet id (/api/pets/:id): the id must be a positive whole
 // number. Anything else ("abc", "1.5", "-3") is answered 404 "Pet not found" at once; before,
 // MySQL strict mode refused a text id in UPDATE/DELETE and the API answered 500 (Bug #429).
@@ -108,4 +131,4 @@ function validatePetId(req, res, next) {
     next();
 }
 
-module.exports = { validateNewPet, validatePetId, checkPet, cleanText };
+module.exports = { validateNewPet, validatePetUpdate, validatePetId, checkPet, cleanText };

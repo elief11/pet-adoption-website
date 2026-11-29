@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const petController = require('../controllers/petController');
 const { authenticate, requireShelter } = require('../middleware/authMiddleware');
-const { validateNewPet, validatePetId } = require('../middleware/validatePet');
+const { validateNewPet, validatePetUpdate, validatePetId } = require('../middleware/validatePet');
 // Photo upload: images only (JPG, PNG, GIF, WEBP), at most 5 MB, saved in backend/uploads
 const { uploadPetPhoto } = require('../middleware/uploadPetPhoto');
 
@@ -160,7 +160,7 @@ router.post('/', authenticate, requireShelter, uploadPetPhoto, validateNewPet, p
  *       200:
  *         description: Pet updated successfully
  *       400:
- *         description: Invalid input
+ *         description: VALIDATION_ERROR (a field sent is invalid, or nothing to update) or INVALID_PHOTO
  *       401:
  *         description: Unauthorized
  *       403:
@@ -168,7 +168,7 @@ router.post('/', authenticate, requireShelter, uploadPetPhoto, validateNewPet, p
  *       404:
  *         description: Pet not found
  */
-router.put('/:id', authenticate, requireShelter, validatePetId, uploadPetPhoto, petController.updatePet);
+router.put('/:id', authenticate, requireShelter, validatePetId, uploadPetPhoto, validatePetUpdate, petController.updatePet);
 
 
 // Shelters: Delete pet
