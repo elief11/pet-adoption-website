@@ -4,6 +4,13 @@ const pool = require('../db');
 const PET_STATUSES = ['available', 'reserved', 'adopted'];
 const MAX_PAGE_SIZE = 100;
 
+// What the API returns for each pet: its details, its image reference and the shelter it belongs to.
+// photo_url is the full address of the photo (http://localhost:5000/uploads/...), or null when
+// the pet has none - an empty value is turned into null so pages can show a placeholder.
+const PET_FIELDS = `p.pet_id, p.name, p.species, p.breed, p.age, p.gender, p.status,
+       NULLIF(p.photo_url, '') AS photo_url, p.user_id, u.name AS shelter_name`;
+const FROM_PETS = 'FROM pets p LEFT JOIN users u ON u.user_id = p.user_id';
+
 // A query-string value as a whole number between min and max, or null (missing or invalid)
 function toInt(value, min, max) {
   if (value === undefined || value === null || value === '') return null;
@@ -22,37 +29,37 @@ function toText(value) {
 //   status   available | reserved | adopted   e.g. ?status=available for adoptable pets only
 //   limit    1-100 pets per page, offset = how many to skip (only with limit)
 const getAllPets = async (filters = {}) => {
-  let sql = "SELECT * FROM pets WHERE 1=1";
+  let sql = `SELECT ${PET_FIELDS} ${FROM_PETS} WHERE 1=1`;
   const params = [];
 
   // Filtering
   if (filters.species) {
-    sql += " AND species = ?";
+    sql += " AND p.species = ?";
     params.push(filters.species);
   }
 
   if (filters.gender) {
-    sql += " AND gender = ?";
+    sql += " AND p.gender = ?";
     params.push(filters.gender);
   }
 
   const status = toText(filters.status);
   if (PET_STATUSES.includes(status)) {
-    sql += " AND status = ?";
+    sql += " AND p.status = ?";
     params.push(status);
   }
 
   if (filters.maxAge) {
-    sql += " AND age <= ?";
+    sql += " AND p.age <= ?";
     params.push(filters.maxAge);
   }
 
-  // Sorting
-  if (filters.sort) {
-    const allowedSort = ["name", "age", "species"];
-    if (allowedSort.includes(filters.sort)) {
-      sql += ` ORDER BY ${filters.sort}`;
-    }
+  // Sorting (default: in the order the pets were added)
+  const allowedSort = ["name", "age", "species"];
+  if (allowedSort.includes(filters.sort)) {
+    sql += ` ORDER BY p.${filters.sort}, p.pet_id`;
+  } else {
+    sql += " ORDER BY p.pet_id";
   }
 
   // Pagination (MySQL only accepts OFFSET after LIMIT)
@@ -73,28 +80,20 @@ const getAllPets = async (filters = {}) => {
 
 
 
-// Get pet by ID
+// Get one pet by ID, with the same fields as the list (undefined when it does not exist)
 const getPetById = async (id) => {
-  try {
-    const [rows] = await pool.query('SELECT * FROM pets WHERE pet_id = ?', [id]);
-    return rows[0];
-  } catch (err) {
-    throw err;
-  }
+  const [rows] = await pool.query(`SELECT ${PET_FIELDS} ${FROM_PETS} WHERE p.pet_id = ?`, [id]);
+  return rows[0];
 };
 
 
-// Get all pets for a specific user 
+// Get all pets of one shelter (My Pets), with the same fields as the list
 const getPetsByUser = async (userId) => {
-  try {
-    const [rows] = await pool.query(
-      'SELECT * FROM pets WHERE user_id = ?',
-      [userId]
-    );
-    return rows;
-  } catch (err) {
-    throw err;
-  }
+  const [rows] = await pool.query(
+    `SELECT ${PET_FIELDS} ${FROM_PETS} WHERE p.user_id = ? ORDER BY p.pet_id`,
+    [userId]
+  );
+  return rows;
 };
 
 // const getPetsByAdopter = async (adopterId) => {
@@ -182,6 +181,7 @@ const updatePetStatus = async (pet_id, status) => {
 
 
 module.exports = {
+  PET_STATUSES,
   getAllPets,
   getPetById,
   getPetsByUser,

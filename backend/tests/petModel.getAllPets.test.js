@@ -55,3 +55,37 @@ describe('petModel.getAllPets - available pet listings (task 265)', () => {
         }
     });
 });
+
+describe('pet information and image references (task 266)', () => {
+    test('the list returns each pet with its photo reference and its shelter name', async () => {
+        await petModel.getAllPets();
+        const { sql } = lastCall();
+        expect(sql).toMatch(/p\.pet_id, p\.name, p\.species, p\.breed, p\.age, p\.gender, p\.status/);
+        expect(sql).toMatch(/NULLIF\(p\.photo_url, ''\) AS photo_url/);
+        expect(sql).toMatch(/u\.name AS shelter_name/);
+        expect(sql).toMatch(/FROM pets p LEFT JOIN users u ON u\.user_id = p\.user_id/);
+    });
+
+    test('without a sort the pets come in the order they were added', async () => {
+        await petModel.getAllPets();
+        expect(lastCall().sql).toMatch(/ORDER BY p\.pet_id$/);
+    });
+
+    test('getPetById uses the same fields and answers undefined for a missing pet', async () => {
+        pool.query.mockResolvedValueOnce([[]]);
+        const pet = await petModel.getPetById(999);
+        const { sql, params } = lastCall();
+        expect(pet).toBeUndefined();
+        expect(sql).toMatch(/u\.name AS shelter_name/);
+        expect(sql).toMatch(/WHERE p\.pet_id = \?/);
+        expect(params).toEqual([999]);
+    });
+
+    test('getPetsByUser (My Pets) lists one shelter\'s pets with the same fields', async () => {
+        await petModel.getPetsByUser(14);
+        const { sql, params } = lastCall();
+        expect(sql).toMatch(/NULLIF\(p\.photo_url, ''\) AS photo_url/);
+        expect(sql).toMatch(/WHERE p\.user_id = \?/);
+        expect(params).toEqual([14]);
+    });
+});
