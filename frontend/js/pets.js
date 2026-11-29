@@ -48,24 +48,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     pets.forEach((pet) => {
-      const card = document.createElement("div");
-      card.classList.add("pet-card");
-
-      card.innerHTML = `
-        <img src="${pet.photo_url || 'https://placekitten.com/300/200'}" alt="${pet.name}">
-        <h3>${pet.name}</h3>
-        <p><strong>Species:</strong> ${pet.species || 'N/A'}</p>
-        <p><strong>Breed:</strong> ${pet.breed || 'N/A'}</p>
-        <p><strong>Age:</strong> ${pet.age || 'N/A'}</p>
-        <p><strong>Status:</strong> ${pet.status}</p>
-        <button class="btn-primary" ${pet.status.toLowerCase() === 'adopted' ? 'disabled style="background-color:#ccc;cursor:not-allowed;"' : ''} data-pet-id="${pet.pet_id}">
-          Adopt Me
-        </button>
-      `;
+      // js/pet-card.js shows every value as text, never as HTML (Bug #423)
+      const card = PetCard.createPetCard(pet);
+      const adoptBtn = PetCard.createButton("Adopt Me", "btn-primary", { petId: pet.pet_id });
+      if (String(pet.status || "").toLowerCase() === "adopted") {
+        adoptBtn.disabled = true;
+        adoptBtn.style.backgroundColor = "#ccc";
+        adoptBtn.style.cursor = "not-allowed";
+      }
+      card.appendChild(adoptBtn);
 
       petsContainer.appendChild(card);
 
-      const adoptBtn = card.querySelector(".btn-primary");
       if (!adoptBtn.disabled) {
         adoptBtn.addEventListener("click", () => {
           if (!token) {
