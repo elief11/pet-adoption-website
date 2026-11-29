@@ -109,6 +109,20 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // Photo: choosing a file shows it in place of the current photo (or a message under the field if
+  // it is not a JPG/PNG/GIF/WEBP image of at most 5 MB, and the current photo stays shown).
+  // "Keep the current photo" cancels the choice; without a new file the pet keeps its photo.
+  const keepPhotoButton = document.getElementById("keepPhoto");
+  PetForm.setupPhotoInput(form, preview, (file, message) => {
+    keepPhotoButton.hidden = !file;
+    if (file && !message) preview.alt = "New photo (not saved yet)";
+  });
+  keepPhotoButton.addEventListener("click", () => {
+    form.elements.photo.value = "";
+    form.elements.photo.dispatchEvent(new Event("change"));
+    preview.alt = "Current photo of the pet";
+  });
+
   // The fields that differ from the saved pet (text compared after trimming, any letter case for
   // gender and status); a new photo always counts as a change
   function changedFields(values) {
@@ -125,6 +139,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!current) return;
 
     const values = PetForm.readValues(form);
+    const photoProblem = PetForm.checkPhoto(values.photo);
+    if (photoProblem) {
+      PetForm.setFieldError(form, "photo", photoProblem);
+      form.elements.photo.focus();
+      return;
+    }
     const changes = changedFields(values);
     if (Object.keys(changes).length === 0 && !values.photo) {
       PetForm.showMessage(messageBox, "No changes to save.", "info");
@@ -141,6 +161,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (response.ok && data.success) {
         if (data.pet) fillForm(data.pet);
         form.elements.photo.value = "";
+        keepPhotoButton.hidden = true;
         localStorage.removeItem("selectedPetId");
         PetForm.showMessage(messageBox, "Pet updated successfully. Taking you back to My Pets…", "success");
         setTimeout(() => (window.location.href = "shelter-pets.html"), 1500);

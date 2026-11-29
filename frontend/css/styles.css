@@ -1238,3 +1238,11 @@ footer {
   border: 1px solid #ddd;
   margin-top: 6px;
 }
+.keep-photo {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
