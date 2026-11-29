@@ -109,28 +109,47 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Send the form
+  // The fields that differ from the saved pet (text compared after trimming, any letter case for
+  // gender and status); a new photo always counts as a change
+  function changedFields(values) {
+    const changes = {};
+    ["name", "species", "breed", "age", "gender", "status"].forEach((field) => {
+      if (String(values[field]) !== String(current[field])) changes[field] = values[field];
+    });
+    return changes;
+  }
+
+  // Send only what changed
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!current) return;
 
     const values = PetForm.readValues(form);
+    const changes = changedFields(values);
+    if (Object.keys(changes).length === 0 && !values.photo) {
+      PetForm.showMessage(messageBox, "No changes to save.", "info");
+      return;
+    }
+
     const formData = new FormData();
-    ["name", "species", "breed", "age", "gender", "status"].forEach((field) => formData.append(field, values[field]));
+    Object.entries(changes).forEach(([field, value]) => formData.append(field, value));
     if (values.photo) formData.append("photo", values.photo);
 
     try {
       const response = await PetAuth.apiFetch(PET_URL, { method: "PUT", body: formData });
       const data = await response.json();
-      if (data.success) {
-        alert("Pet updated successfully!");
+      if (response.ok && data.success) {
+        if (data.pet) fillForm(data.pet);
+        form.elements.photo.value = "";
         localStorage.removeItem("selectedPetId");
-        window.location.href = "shelter-pets.html";
+        PetForm.showMessage(messageBox, "Pet updated successfully. Taking you back to My Pets…", "success");
+        setTimeout(() => (window.location.href = "shelter-pets.html"), 1500);
       } else {
-        alert("Failed to update pet: " + data.message);
+        PetForm.showMessage(messageBox, data.message || "The pet could not be updated.", "error");
       }
     } catch (err) {
       console.error("Error updating pet:", err);
-      alert("Server error. Please try again.");
+      PetForm.showMessage(messageBox, "Cannot connect to the server. Please check your connection and try again.", "error");
     }
   });
 
