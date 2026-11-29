@@ -60,3 +60,34 @@ describe('addPet - saving the pet details (task 282)', () => {
         expect(body.message).not.toMatch(/column|Data too long/i);
     });
 });
+
+describe('updatePet - only the owner shelter (task 292)', () => {
+    const body = { name: 'Rex', species: 'Dog', breed: 'Labrador', age: 3, gender: 'male', status: 'available' };
+
+    test('the owner can update its pet: 200, and the model gets the owner id', async () => {
+        petModel.getPetById.mockResolvedValue(savedPet);   // user_id 14
+        petModel.updatePet.mockResolvedValue(1);
+        const res = mockResponse();
+        await petController.updatePet(request({ params: { id: '40' }, body }), res);
+        expect(petModel.updatePet).toHaveBeenCalledWith('40', expect.objectContaining({ name: 'Rex' }), 14);
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, message: 'Pet updated successfully' }));
+    });
+
+    test('another shelter gets 403 and nothing is changed', async () => {
+        petModel.getPetById.mockResolvedValue(savedPet);   // user_id 14
+        const res = mockResponse();
+        await petController.updatePet(request({ params: { id: '40' }, body, user: { id: 19, role: 'shelter' } }), res);
+        expect(res.status).toHaveBeenCalledWith(403);
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'FORBIDDEN', message: 'You can only change pets that belong to your shelter' });
+        expect(petModel.updatePet).not.toHaveBeenCalled();
+    });
+
+    test('a pet that does not exist: 404 "Pet not found"', async () => {
+        petModel.getPetById.mockResolvedValue(undefined);
+        const res = mockResponse();
+        await petController.updatePet(request({ params: { id: '99999' }, body }), res);
+        expect(res.status).toHaveBeenCalledWith(404);
+        expect(res.json.mock.calls[0][0].message).toBe('Pet not found');
+        expect(petModel.updatePet).not.toHaveBeenCalled();
+    });
+});

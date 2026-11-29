@@ -183,9 +183,10 @@ const updatePet = async (id, pet, shelterUserId) => {
     const { name, species, breed, age, gender, status, photo_url } = pet;
 
     const [result] = await pool.query(
+      // Only the owner's pet is changed, and the owner (user_id) is never changed (Bug #425)
       `UPDATE pets 
-       SET name = ?, species = ?, breed = ?, age = ?, gender = ?, status = ?, photo_url = ?, user_id = ? 
-       WHERE pet_id = ?`,
+       SET name = ?, species = ?, breed = ?, age = ?, gender = ?, status = ?, photo_url = ?
+       WHERE pet_id = ? AND user_id = ?`,
       [
         name || null,
         species || null,
@@ -194,8 +195,8 @@ const updatePet = async (id, pet, shelterUserId) => {
         gender || null,
         status || null,
         photo_url || null,
-        shelterUserId, // <-- use logged-in shelter ID
-        id
+        id,
+        shelterUserId
       ]
     );
 

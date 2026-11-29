@@ -81,23 +81,35 @@ const addPet = async (req, res) => {
   }
 };
 
-// Update pet info (handles FormData with optional file)
+// Update a pet: PUT /api/pets/:id (shelters only).
+// Only the shelter that owns the pet may change it (Bug #425: any shelter could change any pet,
+// and the update even moved the pet to that shelter). The owner never changes.
 const updatePet = async (req, res) => {
   const petId = req.params.id;
   const shelterUserId = req.user.id; // logged-in shelter
   const petData = { ...req.body }; // contains fields from FormData
 
   try {
-    // If a new photo is uploaded, set photo_url
-    if (req.file) {
-      petData.photo_url = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
+    const existing = await petModel.getPetById(petId);
+    if (!existing) {
+      if (req.file) removeFile(req.file.path);
+      return res.status(404).json({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });
+    }
+    if (Number(existing.user_id) !== Number(shelterUserId)) {
+      if (req.file) removeFile(req.file.path);
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'You can only change pets that belong to your shelter' });
     }
 
-    // Update pet in DB
+    // If a new photo is uploaded, set photo_url
+    if (req.file) {
+      petData.photo_url = photoUrl(req, req.file);
+    }
+
+    // Update pet in DB (the model also checks the owner, in the WHERE clause)
     const affectedRows = await petModel.updatePet(petId, petData, shelterUserId);
 
     if (affectedRows === 0) {
-      return res.status(404).json({ success: false, message: "Pet not found or not owned by you" });
+      return res.status(404).json({ success: false, code: 'PET_NOT_FOUND', message: 'Pet not found' });
     }
 
     res.json({ success: true, message: "Pet updated successfully" });
