@@ -194,3 +194,27 @@ describe('deletePet - only the owner shelter (task 306)', () => {
         expect(petModel.deletePet).not.toHaveBeenCalled();
     });
 });
+
+describe('deletePet - errors (task 308)', () => {
+    let spy;
+    beforeEach(() => { spy = jest.spyOn(console, 'error').mockImplementation(() => {}); });
+    afterEach(() => spy.mockRestore());
+
+    test('a database error: 500 SERVER_ERROR with a clear message, never the database text', async () => {
+        petModel.getPetById.mockResolvedValue(savedPet);
+        petModel.deletePet.mockRejectedValue(new Error('connect ECONNREFUSED 127.0.0.1:3306'));
+        const res = mockResponse();
+        await petController.deletePet(request({ params: { id: 40 } }), res);
+        expect(res.status).toHaveBeenCalledWith(500);
+        expect(res.json).toHaveBeenCalledWith({ success: false, code: 'SERVER_ERROR', message: 'The pet could not be deleted. Please try again later.' });
+    });
+
+    test('a pet other records still use: 409 PET_IN_USE', async () => {
+        petModel.getPetById.mockResolvedValue(savedPet);
+        petModel.deletePet.mockRejectedValue(Object.assign(new Error('Cannot delete or update a parent row'), { code: 'ER_ROW_IS_REFERENCED_2' }));
+        const res = mockResponse();
+        await petController.deletePet(request({ params: { id: 40 } }), res);
+        expect(res.status).toHaveBeenCalledWith(409);
+        expect(res.json.mock.calls[0][0].code).toBe('PET_IN_USE');
+    });
+});

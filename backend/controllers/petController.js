@@ -143,7 +143,8 @@ const updatePet = async (req, res) => {
 
 // Delete a pet: DELETE /api/pets/:id (shelters only).
 // Answers 200 { success: true, message: 'Pet deleted', petId } when the pet is gone,
-// 404 PET_NOT_FOUND when there is nothing to delete.
+// 403 FORBIDDEN (another shelter's pet), 404 PET_NOT_FOUND (nothing to delete),
+// 409 PET_IN_USE (the database refuses because other records use it), 500 SERVER_ERROR.
 const deletePet = async (req, res) => {
   const { id } = req.params;   // a positive whole number (validatePetId answered 404 otherwise)
   try {
@@ -167,8 +168,12 @@ const deletePet = async (req, res) => {
     deletePhotoFile(existing.photo_url);
     res.status(200).json({ success: true, message: 'Pet deleted', petId: Number(id) });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ success: false, message: 'Server error' });
+    // The database message is logged, never sent to the browser
+    console.error('Error deleting pet:', err);
+    if (err && (err.code === 'ER_ROW_IS_REFERENCED_2' || err.code === 'ER_ROW_IS_REFERENCED')) {
+      return res.status(409).json({ success: false, code: 'PET_IN_USE', message: 'This pet cannot be deleted because other records still use it.' });
+    }
+    res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'The pet could not be deleted. Please try again later.' });
   }
 };
 
